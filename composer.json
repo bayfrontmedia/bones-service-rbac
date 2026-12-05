@@ -27,7 +27,7 @@
     "preferred-install": "dist"
   },
   "require": {
-    "php": ">=8.4",
+    "php": "^8.4",
     "bayfrontmedia/bones": "dev-v6-dev as 6.0",
     "bayfrontmedia/bones-service-orm": "dev-v2-dev as 2.0",
     "bayfrontmedia/php-array-helpers": "^2.2",
