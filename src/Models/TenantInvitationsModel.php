@@ -10,6 +10,7 @@ use Bayfront\BonesService\Orm\OrmResource;
 use Bayfront\BonesService\Orm\Traits\Prunable;
 use Bayfront\BonesService\Rbac\Abstracts\RbacModel;
 use Bayfront\BonesService\Rbac\RbacService;
+use Bayfront\SimplePdo\Exceptions\QueryException;
 use Bayfront\SimplePdo\Query;
 use Bayfront\TimeHelpers\Time;
 
@@ -344,10 +345,16 @@ class TenantInvitationsModel extends RbacModel
     public function findByEmail(string $email, string $tenant_id): OrmResource
     {
 
-        $invitation_id = $this->ormService->db->single("SELECT id FROM $this->table_name WHERE email = :email AND tenant = :tenant", [
-            'email' => $email,
-            'tenant' => $tenant_id
-        ]);
+        try {
+
+            $invitation_id = $this->ormService->db->single("SELECT id FROM $this->table_name WHERE email = :email AND tenant = :tenant", [
+                'email' => $email,
+                'tenant' => $tenant_id
+            ]);
+
+        } catch (QueryException $e) {
+            throw new UnexpectedException('Unable to find tenant invitation: Unexpected error', 0, $e);
+        }
 
         if (!$invitation_id) {
             throw new DoesNotExistException('Unable to find tenant invitation: Invitation does not exist');
@@ -441,9 +448,15 @@ class TenantInvitationsModel extends RbacModel
 
         // Get invitation
 
-        $invitation = $this->ormService->db->row("SELECT id, email, tenant, role, expires_at FROM $this->table_name WHERE id = :id", [
-            'id' => $invitation_id
-        ]);
+        try {
+
+            $invitation = $this->ormService->db->row("SELECT id, email, tenant, role, expires_at FROM $this->table_name WHERE id = :id", [
+                'id' => $invitation_id
+            ]);
+
+        } catch (QueryException $e) {
+            throw new UnexpectedException('Unable to verify tenant invitation: Unexpected error', 0, $e);
+        }
 
         if (!$invitation) {
             throw new DoesNotExistException('Unable to verify tenant invitation: Invitation does not exist');
@@ -471,10 +484,16 @@ class TenantInvitationsModel extends RbacModel
 
         // Get invitation
 
-        $invitation = $this->ormService->db->row("SELECT id, email, tenant, role, expires_at FROM $this->table_name WHERE email = :email AND tenant = :tenant", [
-            'email' => $email,
-            'tenant' => $tenant_id
-        ]);
+        try {
+
+            $invitation = $this->ormService->db->row("SELECT id, email, tenant, role, expires_at FROM $this->table_name WHERE email = :email AND tenant = :tenant", [
+                'email' => $email,
+                'tenant' => $tenant_id
+            ]);
+
+        } catch (QueryException $e) {
+            throw new UnexpectedException('Unable to verify tenant invitation: Unexpected error', 0, $e);
+        }
 
         if (!$invitation) {
             throw new DoesNotExistException('Unable to verify tenant invitation: Invitation does not exist');

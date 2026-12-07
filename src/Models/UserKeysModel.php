@@ -12,6 +12,7 @@ use Bayfront\BonesService\Orm\Traits\HasOmittedFields;
 use Bayfront\BonesService\Orm\Traits\Prunable;
 use Bayfront\BonesService\Rbac\Abstracts\RbacModel;
 use Bayfront\BonesService\Rbac\RbacService;
+use Bayfront\SimplePdo\Exceptions\QueryException;
 use Bayfront\SimplePdo\Query;
 use Bayfront\StringHelpers\Str;
 use Bayfront\TimeHelpers\Time;
@@ -182,6 +183,7 @@ class UserKeysModel extends RbacModel
      * @param array $fields
      * @return array
      * @throws InvalidFieldException
+     * @throws UnexpectedException
      */
     protected function onCreating(array $fields): array
     {
@@ -401,6 +403,12 @@ class UserKeysModel extends RbacModel
 
     private string $raw_key = '';
 
+    /**
+     * Create a new, unique hashed key.
+     *
+     * @return string
+     * @throws UnexpectedException
+     */
     private function createNewKey(): string
     {
 
@@ -421,13 +429,20 @@ class UserKeysModel extends RbacModel
      *
      * @param string $hashed_key
      * @return bool
+     * @throws UnexpectedException
      */
     private function hashedKeyExists(string $hashed_key): bool
     {
 
-        return $this->ormService->db->exists($this->table_name, [
-            'key_value' => $hashed_key
-        ]);
+        try {
+
+            return $this->ormService->db->exists($this->table_name, [
+                'key_value' => $hashed_key
+            ]);
+
+        } catch (QueryException $e) {
+            throw new UnexpectedException('Unable to create user key: Unexpected error', 0, $e);
+        }
 
     }
 
@@ -442,9 +457,15 @@ class UserKeysModel extends RbacModel
     public function findByKey(string $key): OrmResource
     {
 
-        $key_id = $this->ormService->db->single("SELECT id FROM $this->table_name WHERE key_value = :keyValue", [
-            'keyValue' => App::createHash($key, App::getConfig('app.key', ''), 'sha256', true)
-        ]);
+        try {
+
+            $key_id = $this->ormService->db->single("SELECT id FROM $this->table_name WHERE key_value = :keyValue", [
+                'keyValue' => App::createHash($key, App::getConfig('app.key', ''), 'sha256', true)
+            ]);
+
+        } catch (QueryException $e) {
+            throw new UnexpectedException('Unable to find user key: Unexpected error', 0, $e);
+        }
 
         if (!$key_id) {
             throw new DoesNotExistException('Unable to find user key: Key does not exist');

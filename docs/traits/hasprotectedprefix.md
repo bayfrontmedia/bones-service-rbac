@@ -110,6 +110,7 @@ Value can be verified using [hashMatches](../rbacservice.md#hashmatches).
 **Throws:**
 
 - `Bayfront\BonesService\Orm\Exceptions\DoesNotExistException`
+- `Bayfront\BonesService\Orm\Exceptions\UnexpectedException`
 
 ## deleteTotp
 
@@ -124,7 +125,7 @@ Quietly delete TOTP, if existing.
 
 **Returns:**
 
-- (bool)
+- (bool): `true` if the TOTP was deleted, `false` if it did not exist or could not be deleted
 
 ## deleteExpiredTotps
 

@@ -16,6 +16,7 @@ use Bayfront\BonesService\Rbac\Abstracts\RbacModel;
 use Bayfront\BonesService\Rbac\RbacService;
 use Bayfront\JWT\Jwt;
 use Bayfront\JWT\TokenException;
+use Bayfront\SimplePdo\Exceptions\QueryException;
 use Bayfront\SimplePdo\Query;
 
 class UserTokensModel extends RbacModel
@@ -508,6 +509,8 @@ class UserTokensModel extends RbacModel
     /**
      * Quietly delete a single token by its ID (jti).
      *
+     * Returns true if the token was deleted, or false if it did not exist or could not be deleted.
+     *
      * @param string $user_id
      * @param string $jti
      * @return bool
@@ -517,15 +520,23 @@ class UserTokensModel extends RbacModel
 
         $table = $this->getTableName();
 
-        return $this->ormService->db->query("DELETE FROM $table WHERE user = :user AND id = :id", [
-            'user' => $user_id,
-            'id' => $jti
-        ]);
+        try {
+
+            return $this->ormService->db->query("DELETE FROM $table WHERE user = :user AND id = :id", [
+                    'user' => $user_id,
+                    'id' => $jti
+                ]) > 0;
+
+        } catch (QueryException) {
+            return false;
+        }
 
     }
 
     /**
      * Quietly delete all tokens by a specific type for user.
+     *
+     * Returns true if any tokens were deleted, or false if none existed or they could not be deleted.
      *
      * @param string $user_id
      * @param string $type (TOKEN_TYPE_* constant)
@@ -534,30 +545,29 @@ class UserTokensModel extends RbacModel
     public function deleteTokensByType(string $user_id, string $type): bool
     {
 
-        $table = $this->getTableName();
-
-        if ($type == self::TOKEN_TYPE_ACCESS) {
-
-            return $this->ormService->db->query("DELETE FROM $table WHERE user = :user AND type = :accessToken", [
-                'user' => $user_id,
-                'accessToken' => self::TOKEN_TYPE_ACCESS
-            ]);
-
-        } else if ($type == self::TOKEN_TYPE_REFRESH) {
-
-            return $this->ormService->db->query("DELETE FROM $table WHERE user = :user AND type = :refreshToken", [
-                'user' => $user_id,
-                'refreshToken' => self::TOKEN_TYPE_REFRESH
-            ]);
-
+        if ($type !== self::TOKEN_TYPE_ACCESS && $type !== self::TOKEN_TYPE_REFRESH) {
+            return false;
         }
 
-        return false;
+        $table = $this->getTableName();
+
+        try {
+
+            return $this->ormService->db->query("DELETE FROM $table WHERE user = :user AND type = :type", [
+                    'user' => $user_id,
+                    'type' => $type
+                ]) > 0;
+
+        } catch (QueryException) {
+            return false;
+        }
 
     }
 
     /**
      * Quietly delete all tokens for user.
+     *
+     * Returns true if any tokens were deleted, or false if none existed or they could not be deleted.
      *
      * @param string $user_id
      * @return bool
@@ -567,40 +577,66 @@ class UserTokensModel extends RbacModel
 
         $table = $this->getTableName();
 
-        return $this->ormService->db->query("DELETE FROM $table WHERE user = :user", [
-            'user' => $user_id
-        ]);
+        try {
+
+            return $this->ormService->db->query("DELETE FROM $table WHERE user = :user", [
+                    'user' => $user_id
+                ]) > 0;
+
+        } catch (QueryException) {
+            return false;
+        }
 
     }
 
     /**
      * Delete all access tokens.
      *
+     * Returns true if any tokens were deleted.
+     *
      * @return bool
+     * @throws UnexpectedException
      */
     public function deleteAccessTokens(): bool
     {
 
         $table = $this->getTableName();
 
-        return $this->ormService->db->query("DELETE FROM $table WHERE type = :accessToken", [
-            'accessToken' => self::TOKEN_TYPE_ACCESS
-        ]);
+        try {
+
+            return $this->ormService->db->query("DELETE FROM $table WHERE type = :accessToken", [
+                    'accessToken' => self::TOKEN_TYPE_ACCESS
+                ]) > 0;
+
+        } catch (QueryException $e) {
+            throw new UnexpectedException('Unable to delete access tokens: Unexpected error', 0, $e);
+        }
+
     }
 
     /**
      * Delete all refresh tokens.
      *
+     * Returns true if any tokens were deleted.
+     *
      * @return bool
+     * @throws UnexpectedException
      */
     public function deleteRefreshTokens(): bool
     {
 
         $table = $this->getTableName();
 
-        return $this->ormService->db->query("DELETE FROM $table WHERE type = :refreshToken", [
-            'refreshToken' => self::TOKEN_TYPE_REFRESH
-        ]);
+        try {
+
+            return $this->ormService->db->query("DELETE FROM $table WHERE type = :refreshToken", [
+                    'refreshToken' => self::TOKEN_TYPE_REFRESH
+                ]) > 0;
+
+        } catch (QueryException $e) {
+            throw new UnexpectedException('Unable to delete refresh tokens: Unexpected error', 0, $e);
+        }
+
     }
 
     /**
@@ -613,9 +649,15 @@ class UserTokensModel extends RbacModel
 
         $table = $this->getTableName();
 
-        $this->ormService->db->query("DELETE FROM $table WHERE expires < :now", [
-            'now' => time()
-        ]);
+        try {
+
+            $this->ormService->db->query("DELETE FROM $table WHERE expires < :now", [
+                'now' => time()
+            ]);
+
+        } catch (QueryException) {
+            // Fail quietly
+        }
 
     }
 

@@ -9,6 +9,7 @@ use Bayfront\BonesService\Orm\OrmResource;
 use Bayfront\BonesService\Rbac\Abstracts\RbacModel;
 use Bayfront\BonesService\Rbac\RbacService;
 use Bayfront\BonesService\Rbac\Traits\HasProtectedPrefix;
+use Bayfront\SimplePdo\Exceptions\QueryException;
 use Bayfront\SimplePdo\Query;
 
 class UserMetaModel extends RbacModel
@@ -343,10 +344,16 @@ class UserMetaModel extends RbacModel
     public function findByKey(string $user_id, string $meta_key): OrmResource
     {
 
-        $meta_id = $this->ormService->db->single("SELECT id FROM $this->table_name WHERE user = :userId AND meta_key = :metaKey", [
-            'userId' => $user_id,
-            'metaKey' => $meta_key
-        ]);
+        try {
+
+            $meta_id = $this->ormService->db->single("SELECT id FROM $this->table_name WHERE user = :userId AND meta_key = :metaKey", [
+                'userId' => $user_id,
+                'metaKey' => $meta_key
+            ]);
+
+        } catch (QueryException $e) {
+            throw new UnexpectedException('Unable to find user meta: Unexpected error', 0, $e);
+        }
 
         if (!$meta_id) {
             throw new DoesNotExistException('Unable to find user meta: Meta does not exist');

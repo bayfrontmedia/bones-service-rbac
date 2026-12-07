@@ -74,6 +74,8 @@ class TotpAuthenticator
             $totp = $userMetaModel->getTotp($user->getId(), $userMetaModel->totp_meta_key_tfa);
         } catch (DoesNotExistException) {
             throw new TotpDoesNotExistException('Unable to authenticate user: TOTP does not exist');
+        } catch (UnexpectedException) {
+            throw new UnexpectedAuthenticationException('Unable to authenticate user: Unable to get TOTP');
         }
 
         if (!$this->rbacService->hashMatches($totp->getValue(), $value)) {

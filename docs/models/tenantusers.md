@@ -64,6 +64,10 @@ Is user in tenant?
 
 - (bool)
 
+**Throws:**
+
+- `Bayfront\BonesService\Orm\Exceptions\UnexpectedException`
+
 ## tenantUserInTenant
 
 **Description:**
@@ -78,3 +82,7 @@ Is tenant user in tenant?
 **Returns:**
 
 - (bool)
+
+**Throws:**
+
+- `Bayfront\BonesService\Orm\Exceptions\UnexpectedException`

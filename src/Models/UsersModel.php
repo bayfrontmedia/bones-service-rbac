@@ -14,6 +14,7 @@ use Bayfront\BonesService\Orm\Traits\HasNullableJsonField;
 use Bayfront\BonesService\Orm\Traits\HasOmittedFields;
 use Bayfront\BonesService\Rbac\Abstracts\RbacModel;
 use Bayfront\BonesService\Rbac\RbacService;
+use Bayfront\SimplePdo\Exceptions\QueryException;
 use Bayfront\SimplePdo\Query;
 use Bayfront\TimeHelpers\Time;
 use Exception;
@@ -251,15 +252,22 @@ class UsersModel extends RbacModel
      * @return array
      * @throws DoesNotExistException
      * @throws InvalidFieldException
+     * @throws UnexpectedException
      */
     protected function onUpdating(OrmResource $existing, array $fields): array
     {
 
         if (isset($fields['password'])) {
 
-            $salt = $this->ormService->db->single("SELECT salt FROM $this->table_name WHERE $this->primary_key = :id", [
-                'id' => $existing->getPrimaryKey()
-            ]);
+            try {
+
+                $salt = $this->ormService->db->single("SELECT salt FROM $this->table_name WHERE $this->primary_key = :id", [
+                    'id' => $existing->getPrimaryKey()
+                ]);
+
+            } catch (QueryException $e) {
+                throw new UnexpectedException('Unable to update user: Unexpected error', 0, $e);
+            }
 
             if (!$salt) { // This should never happen
                 throw new DoesNotExistException('Unable to update user: User salt does not exist');
@@ -347,9 +355,15 @@ class UsersModel extends RbacModel
             throw new UnexpectedException('Unable to delete user: Error validating tenants');
         }
 
-        $owned = $this->ormService->db->count($tenantsModel->getTableName(), [
-            'owner' => $resource->getPrimaryKey()
-        ]);
+        try {
+
+            $owned = $this->ormService->db->count($tenantsModel->getTableName(), [
+                'owner' => $resource->getPrimaryKey()
+            ]);
+
+        } catch (QueryException $e) {
+            throw new UnexpectedException('Unable to delete user: Unexpected error', 0, $e);
+        }
 
         if ($owned > 0) {
             throw new InvalidRequestException('Unable to delete user: Tenant owners cannot be deleted');
@@ -430,9 +444,15 @@ class UsersModel extends RbacModel
     public function findByEmail(string $email): OrmResource
     {
 
-        $user = $this->ormService->db->single("SELECT id FROM $this->table_name WHERE email = :email", [
-            'email' => $email
-        ]);
+        try {
+
+            $user = $this->ormService->db->single("SELECT id FROM $this->table_name WHERE email = :email", [
+                'email' => $email
+            ]);
+
+        } catch (QueryException $e) {
+            throw new UnexpectedException('Unable to find user: Unexpected error', 0, $e);
+        }
 
         if (!$user) {
             throw new DoesNotExistException('Unable to find user: User does not exist');
@@ -449,15 +469,22 @@ class UsersModel extends RbacModel
      *
      * @param string $email
      * @return bool
+     * @throws UnexpectedException
      */
     public function unverify(string $email): bool
     {
 
-        return $this->ormService->db->update($this->table_name, [
-            'verified_at' => null
-        ], [
-            'email' => $email
-        ]);
+        try {
+
+            return $this->ormService->db->update($this->table_name, [
+                'verified_at' => null
+            ], [
+                'email' => $email
+            ]);
+
+        } catch (QueryException $e) {
+            throw new UnexpectedException('Unable to unverify user: Unexpected error', 0, $e);
+        }
 
     }
 
@@ -466,15 +493,22 @@ class UsersModel extends RbacModel
      *
      * @param string $email
      * @return bool
+     * @throws UnexpectedException
      */
     public function verify(string $email): bool
     {
 
-        $updated = $this->ormService->db->update($this->table_name, [
-            'verified_at' => Time::getDateTime()
-        ], [
-            'email' => $email
-        ]);
+        try {
+
+            $updated = $this->ormService->db->update($this->table_name, [
+                'verified_at' => Time::getDateTime()
+            ], [
+                'email' => $email
+            ]);
+
+        } catch (QueryException $e) {
+            throw new UnexpectedException('Unable to verify user: Unexpected error', 0, $e);
+        }
 
         if ($updated === true) {
             $this->ormService->events->doEvent('rbac.user.verified', $email);
@@ -506,18 +540,25 @@ class UsersModel extends RbacModel
         $table = $this->getTableName();
         $datetime = date('Y-m-d H:i:s', $timestamp);
 
-        if ($new_users_only === true) {
+        try {
 
-            $unverified = $this->ormService->db->select("SELECT id FROM $table WHERE created_at < :datetime AND updated_at IS NULL AND verified_at IS NULL", [
-                'datetime' => $datetime
-            ]);
+            if ($new_users_only === true) {
 
-        } else {
+                $unverified = $this->ormService->db->select("SELECT id FROM $table WHERE created_at < :createdBefore AND updated_at IS NULL AND verified_at IS NULL", [
+                    'createdBefore' => $datetime
+                ]);
 
-            $unverified = $this->ormService->db->select("SELECT id FROM $table WHERE created_at < :datetime AND (updated_at IS NULL OR updated_at < :datetime) AND verified_at IS NULL", [
-                'datetime' => $datetime
-            ]);
+            } else {
 
+                $unverified = $this->ormService->db->select("SELECT id FROM $table WHERE created_at < :createdBefore AND (updated_at IS NULL OR updated_at < :updatedBefore) AND verified_at IS NULL", [
+                    'createdBefore' => $datetime,
+                    'updatedBefore' => $datetime
+                ]);
+
+            }
+
+        } catch (QueryException $e) {
+            throw new UnexpectedException('Unable to delete unverified users: Unexpected error', 0, $e);
         }
 
         foreach ($unverified as $uv) {

@@ -5,6 +5,7 @@ namespace Bayfront\BonesService\Rbac\Migrations;
 use Bayfront\Bones\Interfaces\MigrationInterface;
 use Bayfront\BonesService\Rbac\RbacService;
 use Bayfront\SimplePdo\Db;
+use Bayfront\SimplePdo\Exceptions\QueryException;
 
 class UpdateRbacServiceSchema_v1_5 implements MigrationInterface
 {
@@ -38,6 +39,7 @@ class UpdateRbacServiceSchema_v1_5 implements MigrationInterface
 
     /**
      * @inheritDoc
+     * @throws QueryException
      */
     public function up(): void
     {
@@ -67,6 +69,7 @@ class UpdateRbacServiceSchema_v1_5 implements MigrationInterface
 
     /**
      * @inheritDoc
+     * @throws QueryException
      */
     public function down(): void
     {

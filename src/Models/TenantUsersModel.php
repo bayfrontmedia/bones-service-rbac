@@ -10,6 +10,7 @@ use Bayfront\BonesService\Orm\Exceptions\UnexpectedException;
 use Bayfront\BonesService\Orm\OrmResource;
 use Bayfront\BonesService\Rbac\Abstracts\RbacModel;
 use Bayfront\BonesService\Rbac\RbacService;
+use Bayfront\SimplePdo\Exceptions\QueryException;
 use Bayfront\SimplePdo\Query;
 use Exception;
 
@@ -369,10 +370,16 @@ class TenantUsersModel extends RbacModel
     public function findByUserId(string $tenant_id, string $user_id): OrmResource
     {
 
-        $tenant_user_id = $this->ormService->db->single("SELECT id FROM $this->table_name WHERE tenant = :tenantId AND user = :userId", [
-            'tenantId' => $tenant_id,
-            'userId' => $user_id
-        ]);
+        try {
+
+            $tenant_user_id = $this->ormService->db->single("SELECT id FROM $this->table_name WHERE tenant = :tenantId AND user = :userId", [
+                'tenantId' => $tenant_id,
+                'userId' => $user_id
+            ]);
+
+        } catch (QueryException $e) {
+            throw new UnexpectedException('Unable to find tenant user: Unexpected error', 0, $e);
+        }
 
         if (!$tenant_user_id) {
             throw new DoesNotExistException('Unable to find tenant user: User does not exist');
@@ -388,14 +395,21 @@ class TenantUsersModel extends RbacModel
      * @param string $tenant_id
      * @param string $user_id
      * @return bool
+     * @throws UnexpectedException
      */
     public function userInTenant(string $tenant_id, string $user_id): bool
     {
 
-        return $this->ormService->db->exists($this->table_name, [
-            'tenant' => $tenant_id,
-            'user' => $user_id
-        ]);
+        try {
+
+            return $this->ormService->db->exists($this->table_name, [
+                'tenant' => $tenant_id,
+                'user' => $user_id
+            ]);
+
+        } catch (QueryException $e) {
+            throw new UnexpectedException('Unable to check if user is in tenant: Unexpected error', 0, $e);
+        }
 
     }
 
@@ -405,14 +419,21 @@ class TenantUsersModel extends RbacModel
      * @param string $tenant_id
      * @param string $tenant_user_id
      * @return bool
+     * @throws UnexpectedException
      */
     public function tenantUserInTenant(string $tenant_id, string $tenant_user_id): bool
     {
 
-        return $this->ormService->db->exists($this->table_name, [
-            'tenant' => $tenant_id,
-            'id' => $tenant_user_id
-        ]);
+        try {
+
+            return $this->ormService->db->exists($this->table_name, [
+                'tenant' => $tenant_id,
+                'id' => $tenant_user_id
+            ]);
+
+        } catch (QueryException $e) {
+            throw new UnexpectedException('Unable to check if tenant user is in tenant: Unexpected error', 0, $e);
+        }
 
     }
 

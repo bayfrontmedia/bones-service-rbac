@@ -7,6 +7,7 @@ use Bayfront\BonesService\Orm\Exceptions\UnexpectedException;
 use Bayfront\BonesService\Orm\OrmResource;
 use Bayfront\BonesService\Rbac\Abstracts\RbacModel;
 use Bayfront\BonesService\Rbac\RbacService;
+use Bayfront\SimplePdo\Exceptions\QueryException;
 use Bayfront\SimplePdo\Query;
 
 class PermissionsModel extends RbacModel
@@ -311,9 +312,15 @@ class PermissionsModel extends RbacModel
     public function findByName(string $name): OrmResource
     {
 
-        $permission_id = $this->ormService->db->single("SELECT id FROM $this->table_name WHERE name = :name", [
-            'name' => $name
-        ]);
+        try {
+
+            $permission_id = $this->ormService->db->single("SELECT id FROM $this->table_name WHERE name = :name", [
+                'name' => $name
+            ]);
+
+        } catch (QueryException $e) {
+            throw new UnexpectedException('Unable to find permission: Unexpected error', 0, $e);
+        }
 
         if (!$permission_id) {
             throw new DoesNotExistException('Unable to find permission: Permission does not exist');

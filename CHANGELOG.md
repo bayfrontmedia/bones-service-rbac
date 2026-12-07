@@ -18,7 +18,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- Updated minimum PHP version to 8.4
+- **Breaking:** Updated minimum PHP version to 8.4
+- **Breaking:** Requires `bayfrontmedia/simple-pdo` `^6.0` and `bayfrontmedia/bones-service-orm` `^2.0`, and therefore MySQL `8.0.19` or newer
+- **Breaking:** Database errors are now thrown as `UnexpectedException` by the `UsersModel` methods `verify`, `unverify` and `deleteUnverified`,
+  the `TenantUsersModel` methods `userInTenant` and `tenantUserInTenant`, the `TenantsModel` `getOwnerId` method,
+  the `UserTokensModel` methods `deleteAccessTokens` and `deleteRefreshTokens`, and the `HasProtectedPrefix` `getTotp` method.
+  The `findBy*` methods of each model also throw `UnexpectedException` on database errors, as previously documented
+- **Breaking:** The `UserTokensModel` methods `deleteTokenById`, `deleteTokensByType`, `deleteAllTokens`, `deleteAccessTokens` and `deleteRefreshTokens`
+  now return `true` only when at least one token was deleted
+- **Breaking:** `UsersModel` `verify` and `unverify` now return `true` when a user exists with the email, even if `verified_at` did not change
+- The quiet methods `deleteTokenById`, `deleteTokensByType`, `deleteAllTokens` and `deleteExpiredTokens` of `UserTokensModel`,
+  and `deleteTotp` and `deleteExpiredTotps` of `HasProtectedPrefix`, now catch database errors and return `false` (or nothing)
+- `PasswordAuthenticator` and `TotpAuthenticator` now throw `UnexpectedAuthenticationException` on database errors
+- `UserKeyAuthenticator` no longer fails authentication when updating the key's `last_used` date fails
+- `HasProtectedPrefix::deleteExpiredTotps()` now binds IDs as parameters
+
+### Fixed
+
+- Fixed `UsersModel::deleteUnverified()` failing when `$new_users_only` is `false`, as a named parameter was used twice
+  (not supported with native prepared statements, which `simple-pdo` v6 uses)
+- Fixed `User` permission methods throwing an exception for a tenant user with no roles
 
 ## [1.6.0] - 2026.11.22
 

@@ -32,7 +32,7 @@
     "bayfrontmedia/bones-service-orm": "dev-v2-dev as 2.0",
     "bayfrontmedia/php-array-helpers": "^2.2",
     "bayfrontmedia/php-jwt": "^2.0",
-    "bayfrontmedia/simple-pdo": "dev-v6-dev as 6.0",
+    "bayfrontmedia/simple-pdo": "^6.0",
     "bayfrontmedia/route-it": "^4.0",
     "bayfrontmedia/php-string-helpers": "^2.3",
     "bayfrontmedia/php-time-helpers": "^2.3",
@@ -54,13 +54,6 @@
     {
       "type": "path",
       "url": "/Users/john/Documents/dev/github/bayfrontmedia/bones-service-orm",
-      "options": {
-        "symlink": true
-      }
-    },
-    {
-      "type": "path",
-      "url": "/Users/john/Documents/dev/github/bayfrontmedia/simple-pdo",
       "options": {
         "symlink": true
       }

@@ -7,6 +7,7 @@ use Bayfront\BonesService\Orm\Exceptions\UnexpectedException;
 use Bayfront\BonesService\Orm\OrmResource;
 use Bayfront\BonesService\Rbac\Abstracts\RbacModel;
 use Bayfront\BonesService\Rbac\RbacService;
+use Bayfront\SimplePdo\Exceptions\QueryException;
 use Bayfront\SimplePdo\Query;
 
 class TenantRolesModel extends RbacModel
@@ -323,10 +324,16 @@ class TenantRolesModel extends RbacModel
     public function findByName(string $tenant_id, string $name): OrmResource
     {
 
-        $role_id = $this->ormService->db->single("SELECT id FROM $this->table_name WHERE tenant = :tenant AND name = :name", [
-            'tenant' => $tenant_id,
-            'name' => $name
-        ]);
+        try {
+
+            $role_id = $this->ormService->db->single("SELECT id FROM $this->table_name WHERE tenant = :tenant AND name = :name", [
+                'tenant' => $tenant_id,
+                'name' => $name
+            ]);
+
+        } catch (QueryException $e) {
+            throw new UnexpectedException('Unable to find tenant role: Unexpected error', 0, $e);
+        }
 
         if (!$role_id) {
             throw new DoesNotExistException('Unable to find tenant role: Role does not exist');

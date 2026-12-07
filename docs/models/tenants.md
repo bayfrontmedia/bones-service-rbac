@@ -75,3 +75,4 @@ Get tenant owner user ID.
 **Throws:**
 
 - `Bayfront\BonesService\Orm\Exceptions\DoesNotExistException`
+- `Bayfront\BonesService\Orm\Exceptions\UnexpectedException`

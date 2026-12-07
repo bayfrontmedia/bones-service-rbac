@@ -10,6 +10,7 @@ use Bayfront\BonesService\Orm\Traits\Castable;
 use Bayfront\BonesService\Orm\Traits\HasNullableJsonField;
 use Bayfront\BonesService\Rbac\Abstracts\RbacModel;
 use Bayfront\BonesService\Rbac\RbacService;
+use Bayfront\SimplePdo\Exceptions\QueryException;
 use Bayfront\SimplePdo\Query;
 use Exception;
 
@@ -400,9 +401,15 @@ class TenantsModel extends RbacModel
     public function findByDomain(string $domain): OrmResource
     {
 
-        $tenant_id = $this->ormService->db->single("SELECT id FROM $this->table_name WHERE domain = :domain", [
-            'domain' => $domain
-        ]);
+        try {
+
+            $tenant_id = $this->ormService->db->single("SELECT id FROM $this->table_name WHERE domain = :domain", [
+                'domain' => $domain
+            ]);
+
+        } catch (QueryException $e) {
+            throw new UnexpectedException('Unable to find tenant: Unexpected error', 0, $e);
+        }
 
         if (!$tenant_id) {
             throw new DoesNotExistException('Unable to find tenant: Tenant does not exist');
@@ -418,13 +425,20 @@ class TenantsModel extends RbacModel
      * @param string $tenant_id
      * @return string
      * @throws DoesNotExistException
+     * @throws UnexpectedException
      */
     public function getOwnerId(string $tenant_id): string
     {
 
-        $owner = $this->ormService->db->single("SELECT owner FROM $this->table_name WHERE $this->primary_key = :id", [
-            'id' => $tenant_id
-        ]);
+        try {
+
+            $owner = $this->ormService->db->single("SELECT owner FROM $this->table_name WHERE $this->primary_key = :id", [
+                'id' => $tenant_id
+            ]);
+
+        } catch (QueryException $e) {
+            throw new UnexpectedException('Unable to get tenant owner: Unexpected error', 0, $e);
+        }
 
         if (!$owner) {
             throw new DoesNotExistException('Unable to get tenant owner: Tenant owner does not exist');

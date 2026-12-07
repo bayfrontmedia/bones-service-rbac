@@ -9,6 +9,7 @@ use Bayfront\BonesService\Orm\OrmResource;
 use Bayfront\BonesService\Rbac\Abstracts\RbacModel;
 use Bayfront\BonesService\Rbac\RbacService;
 use Bayfront\BonesService\Rbac\Traits\HasProtectedPrefix;
+use Bayfront\SimplePdo\Exceptions\QueryException;
 use Bayfront\SimplePdo\Query;
 
 class TenantMetaModel extends RbacModel
@@ -339,10 +340,16 @@ class TenantMetaModel extends RbacModel
     public function findByKey(string $tenant_id, string $meta_key): OrmResource
     {
 
-        $meta_id = $this->ormService->db->single("SELECT id FROM $this->table_name WHERE tenant = :tenantId AND meta_key = :metaKey", [
-            'tenantId' => $tenant_id,
-            'metaKey' => $meta_key
-        ]);
+        try {
+
+            $meta_id = $this->ormService->db->single("SELECT id FROM $this->table_name WHERE tenant = :tenantId AND meta_key = :metaKey", [
+                'tenantId' => $tenant_id,
+                'metaKey' => $meta_key
+            ]);
+
+        } catch (QueryException $e) {
+            throw new UnexpectedException('Unable to find tenant meta: Unexpected error', 0, $e);
+        }
 
         if (!$meta_id) {
             throw new DoesNotExistException('Unable to find tenant meta: Meta does not exist');

@@ -11,6 +11,7 @@ use Bayfront\BonesService\Orm\Exceptions\UnexpectedException;
 use Bayfront\BonesService\Orm\OrmResource;
 use Bayfront\BonesService\Rbac\Totp;
 use Bayfront\SimplePdo\Exceptions\QueryException;
+use Bayfront\SimplePdo\Operator;
 use Bayfront\SimplePdo\Query;
 use Bayfront\StringHelpers\Str;
 use Bayfront\Validator\Rules\IsJson;
@@ -93,7 +94,7 @@ trait HasProtectedPrefix
         if ($this->only_protected === true) {
 
             try {
-                $query->where($this->getColumnName(), Query::OPERATOR_STARTS_WITH_INSENSITIVE, $this->getProtectedPrefix());
+                $query->where($this->getColumnName(), Operator::STARTS_WITH_INSENSITIVE, $this->getProtectedPrefix());
             } catch (QueryException) {
                 throw new UnexpectedException('Unable to query: Error building query');
             }
@@ -101,7 +102,7 @@ trait HasProtectedPrefix
         } else if ($this->with_protected === false) {
 
             try {
-                $query->where($this->getColumnName(), Query::OPERATOR_DOES_NOT_START_WITH_INSENSITIVE, $this->getProtectedPrefix());
+                $query->where($this->getColumnName(), Operator::DOES_NOT_START_WITH_INSENSITIVE, $this->getProtectedPrefix());
             } catch (QueryException) {
                 throw new UnexpectedException('Unable to query: Error building query');
             }
@@ -288,14 +289,21 @@ trait HasProtectedPrefix
      * @param string $meta_key
      * @return Totp
      * @throws DoesNotExistException
+     * @throws UnexpectedException
      */
     public function getTotp(string $user_id, string $meta_key): Totp
     {
 
-        $meta_value = $this->ormService->db->single("SELECT meta_value FROM $this->table_name WHERE user = :userId AND meta_key = :metaKey", [
-            'userId' => $user_id,
-            'metaKey' => $meta_key
-        ]);
+        try {
+
+            $meta_value = $this->ormService->db->single("SELECT meta_value FROM $this->table_name WHERE user = :userId AND meta_key = :metaKey", [
+                'userId' => $user_id,
+                'metaKey' => $meta_key
+            ]);
+
+        } catch (QueryException $e) {
+            throw new UnexpectedException('Unable to get TOTP: Unexpected error', 0, $e);
+        }
 
         if (!$meta_value) {
             throw new DoesNotExistException('Unable to get TOTP: TOTP does not exist');
@@ -313,16 +321,26 @@ trait HasProtectedPrefix
     /**
      * Quietly delete TOTP, if existing.
      *
+     * Returns true if the TOTP was deleted, or false if it did not exist or could not be deleted.
+     *
      * @param string $user_id
      * @param string $meta_key
      * @return bool
      */
     public function deleteTotp(string $user_id, string $meta_key): bool
     {
-        return $this->ormService->db->delete($this->getTableName(), [
-            'user' => $user_id,
-            'meta_key' => $meta_key
-        ]);
+
+        try {
+
+            return $this->ormService->db->delete($this->getTableName(), [
+                'user' => $user_id,
+                'meta_key' => $meta_key
+            ]);
+
+        } catch (QueryException) {
+            return false;
+        }
+
     }
 
     /**
@@ -336,24 +354,34 @@ trait HasProtectedPrefix
 
         $table = $this->getTableName();
 
-        $requests = $this->ormService->db->select("SELECT id, meta_value FROM $table WHERE meta_key = :metaKey", [
-            'metaKey' => $meta_key
-        ]);
+        try {
 
-        $delete_ids = [];
+            $requests = $this->ormService->db->select("SELECT id, meta_value FROM $table WHERE meta_key = :metaKey", [
+                'metaKey' => $meta_key
+            ]);
 
-        foreach ($requests as $request) {
+            $delete_ids = [];
 
-            try {
-                $this->getTotpFromMetaValue($request['meta_value']);
-            } catch (OrmServiceException) {
-                $delete_ids[] = "'" . $request['id'] . "'";
+            foreach ($requests as $request) {
+
+                try {
+                    $this->getTotpFromMetaValue($request['meta_value']);
+                } catch (OrmServiceException) {
+                    $delete_ids[] = $request['id'];
+                }
+
             }
 
-        }
+            if (!empty($delete_ids)) {
 
-        if (!empty($delete_ids)) {
-            $this->ormService->db->query("DELETE FROM $table WHERE id IN (" . implode(',', $delete_ids) . ")");
+                $placeholders = implode(',', array_fill(0, count($delete_ids), '?'));
+
+                $this->ormService->db->query("DELETE FROM $table WHERE id IN ($placeholders)", $delete_ids);
+
+            }
+
+        } catch (QueryException) {
+            // Fail quietly
         }
 
     }

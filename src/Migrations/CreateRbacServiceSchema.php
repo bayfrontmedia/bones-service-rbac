@@ -5,6 +5,7 @@ namespace Bayfront\BonesService\Rbac\Migrations;
 use Bayfront\Bones\Interfaces\MigrationInterface;
 use Bayfront\BonesService\Rbac\RbacService;
 use Bayfront\SimplePdo\Db;
+use Bayfront\SimplePdo\Exceptions\QueryException;
 
 class CreateRbacServiceSchema implements MigrationInterface
 {
@@ -64,6 +65,7 @@ class CreateRbacServiceSchema implements MigrationInterface
 
     /**
      * @inheritDoc
+     * @throws QueryException
      */
     public function up(): void
     {
@@ -272,6 +274,7 @@ class CreateRbacServiceSchema implements MigrationInterface
 
     /**
      * @inheritDoc
+     * @throws QueryException
      */
     public function down(): void
     {

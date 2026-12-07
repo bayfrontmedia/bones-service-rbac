@@ -35,7 +35,8 @@ Model-specific methods include:
 - [readByType](#readbytype)
 - [createToken](#createtoken)
 - [readToken](#readtoken)
-- [deleteToken](#deletetoken)
+- [deleteTokenById](#deletetokenbyid)
+- [deleteTokensByType](#deletetokensbytype)
 - [deleteAllTokens](#deletealltokens)
 - [deleteAccessTokens](#deleteaccesstokens)
 - [deleteRefreshTokens](#deleterefreshtokens)
@@ -109,11 +110,26 @@ NOTE: This does not perform any validation.
 
 - `Bayfront\BonesService\Orm\Exceptions\UnexpectedException`
 
-## deleteToken
+## deleteTokenById
 
 **Description:**
 
-Quietly delete token for user.
+Quietly delete a single token by its ID (jti).
+
+**Parameters:**
+
+- `$user_id` (string)
+- `$jti` (string)
+
+**Returns:**
+
+- (bool): `true` if the token was deleted, `false` if it did not exist or could not be deleted
+
+## deleteTokensByType
+
+**Description:**
+
+Quietly delete all tokens by a specific type for user.
 
 **Parameters:**
 
@@ -122,7 +138,7 @@ Quietly delete token for user.
 
 **Returns:**
 
-- (bool)
+- (bool): `true` if any tokens were deleted, `false` if none existed or they could not be deleted
 
 ## deleteAllTokens
 
@@ -136,7 +152,7 @@ Quietly delete all tokens for user.
 
 **Returns:**
 
-- (bool)
+- (bool): `true` if any tokens were deleted, `false` if none existed or they could not be deleted
 
 ## deleteAccessTokens
 
@@ -150,7 +166,11 @@ Delete all access tokens.
 
 **Returns:**
 
-- (void)
+- (bool): `true` if any tokens were deleted
+
+**Throws:**
+
+- `Bayfront\BonesService\Orm\Exceptions\UnexpectedException`
 
 ## deleteRefreshTokens
 
@@ -164,7 +184,11 @@ Delete all refresh tokens.
 
 **Returns:**
 
-- (void)
+- (bool): `true` if any tokens were deleted
+
+**Throws:**
+
+- `Bayfront\BonesService\Orm\Exceptions\UnexpectedException`
 
 ## deleteExpiredTokens
 

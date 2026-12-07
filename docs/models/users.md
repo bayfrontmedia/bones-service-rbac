@@ -81,13 +81,17 @@ The `rbac.user.verified` [event](../events.md) is executed.
 
 **Returns:**
 
-- (bool)
+- (bool): `true` if a user exists with the email
+
+**Throws:**
+
+- `Bayfront\BonesService\Orm\Exceptions\UnexpectedException`
 
 ## unverify
 
 **Description:**
 
-Update `verified_at` field to `null.
+Update `verified_at` field to `null`.
 
 **Parameters:**
 
@@ -95,7 +99,11 @@ Update `verified_at` field to `null.
 
 **Returns:**
 
-- (bool)
+- (bool): `true` if a user exists with the email
+
+**Throws:**
+
+- `Bayfront\BonesService\Orm\Exceptions\UnexpectedException`
 
 ## deleteUnverified
 

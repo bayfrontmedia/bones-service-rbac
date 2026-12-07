@@ -12,6 +12,7 @@ use Bayfront\BonesService\Rbac\Exceptions\Authentication\UserNotVerifiedExceptio
 use Bayfront\BonesService\Rbac\Models\UsersModel;
 use Bayfront\BonesService\Rbac\RbacService;
 use Bayfront\BonesService\Rbac\User;
+use Bayfront\SimplePdo\Exceptions\QueryException;
 
 class PasswordAuthenticator
 {
@@ -42,9 +43,15 @@ class PasswordAuthenticator
 
         $users_table = $usersModel->getTableName();
 
-        $results = $this->rbacService->ormService->db->row("SELECT id, password, salt FROM $users_table WHERE email = :email", [
-            'email' => $email
-        ]);
+        try {
+
+            $results = $this->rbacService->ormService->db->row("SELECT id, password, salt FROM $users_table WHERE email = :email", [
+                'email' => $email
+            ]);
+
+        } catch (QueryException) {
+            throw new UnexpectedAuthenticationException('Unable to authenticate user: Unable to find user');
+        }
 
         // User exists
 

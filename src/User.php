@@ -707,6 +707,13 @@ class User
 
         } else {
 
+            $role_ids = Arr::pluck($this->getRoles($tenant_id), 'id');
+
+            if (empty($role_ids)) { // The "in" operator requires at least one value
+                $this->permissions[$tenant_id] = [];
+                return;
+            }
+
             $tenantRolePermissionsModel = new TenantRolePermissionsModel($this->rbacService);
 
             $permissions = $tenantRolePermissionsModel->list(new QueryParser([
@@ -716,7 +723,7 @@ class User
                 'filter' => [
                     [
                         'role' => [
-                            'in' => implode(',', Arr::pluck($this->getRoles($tenant_id), 'id'))
+                            'in' => implode(',', $role_ids)
                         ]
                     ]
                 ]

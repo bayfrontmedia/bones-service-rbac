@@ -17,6 +17,7 @@ use Bayfront\BonesService\Rbac\Models\UserKeysModel;
 use Bayfront\BonesService\Rbac\Models\UsersModel;
 use Bayfront\BonesService\Rbac\RbacService;
 use Bayfront\BonesService\Rbac\User;
+use Bayfront\SimplePdo\Exceptions\QueryException;
 use Bayfront\TimeHelpers\Time;
 
 class UserKeyAuthenticator
@@ -129,16 +130,21 @@ class UserKeyAuthenticator
         // Update key
 
         /*
-         * Do not check for successful update.
-         * If more than one authentication request is made per second, the last_used date
-         * will not change, and an update will not take place.
+         * Quietly update the last_used date.
+         * This is for informational purposes only, so a failed update does not prevent authentication.
          */
 
-        $this->rbacService->ormService->db->update($userKeysModel->getTableName(), [
-            'last_used' => Time::getDateTime()
-        ], [
-            'id' => Arr::get($user_key, 'id', '')
-        ]);
+        try {
+
+            $this->rbacService->ormService->db->update($userKeysModel->getTableName(), [
+                'last_used' => Time::getDateTime()
+            ], [
+                'id' => Arr::get($user_key, 'id', '')
+            ]);
+
+        } catch (QueryException) {
+            // Fail quietly
+        }
 
         return $user;
 
