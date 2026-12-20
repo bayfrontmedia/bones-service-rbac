@@ -42,6 +42,7 @@ class PasswordAuthenticator
 
         $users_table = $usersModel->getTableName();
 
+        /** @var array{id: string, password: string, salt: string}|false $results */
         $results = $this->rbacService->ormService->db->row("SELECT id, password, salt FROM $users_table WHERE email = :email", [
             'email' => $email
         ]);
@@ -49,6 +50,7 @@ class PasswordAuthenticator
         // User exists
 
         if (!$results) {
+            App::createPasswordHash($password, ''); // Hash anyway so the response time does not reveal if the user exists
             throw new UserDoesNotExistException('Unable to authenticate user: User does not exist');
         }
 

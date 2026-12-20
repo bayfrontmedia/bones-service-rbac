@@ -1,4 +1,4 @@
-<?php
+<?php /** @noinspection PhpPluralMixedCanBeReplacedWithArrayInspection */
 
 namespace Bayfront\BonesService\Rbac\Filters;
 
@@ -24,6 +24,7 @@ class RbacServiceFilters extends FilterSubscriber implements FilterSubscriberInt
 
     /**
      * @inheritDoc
+     * @return array<FilterSubscription>
      */
     public function getSubscriptions(): array
     {
@@ -32,6 +33,10 @@ class RbacServiceFilters extends FilterSubscriber implements FilterSubscriberInt
         ];
     }
 
+    /**
+     * @param array<mixed> $array
+     * @return array<mixed>
+     */
     public function createRbacServiceSchema(array $array): array
     {
         return array_merge($array, [

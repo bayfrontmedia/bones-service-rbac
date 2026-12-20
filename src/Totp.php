@@ -7,8 +7,12 @@ use Bayfront\ArrayHelpers\Arr;
 class Totp
 {
 
+    /** @var array<string, mixed> */
     private array $totp;
 
+    /**
+     * @param array<string, mixed> $totp
+     */
     public function __construct(array $totp)
     {
         $this->totp = $totp;
@@ -17,7 +21,7 @@ class Totp
     /**
      * Get entire TOTP array.
      *
-     * @return array
+     * @return array<string, mixed>
      */
     public function getTotp(): array
     {
@@ -31,7 +35,9 @@ class Totp
      */
     public function getCreatedAt(): int
     {
-        return Arr::get($this->totp, 'created_at', 0);
+        /** @var int $created_at */
+        $created_at = Arr::get($this->totp, 'created_at', 0);
+        return $created_at;
     }
 
     /**
@@ -41,7 +47,9 @@ class Totp
      */
     public function getExpiresAt(): int
     {
-        return Arr::get($this->totp, 'expires_at', 0);
+        /** @var int $expires_at */
+        $expires_at = Arr::get($this->totp, 'expires_at', 0);
+        return $expires_at;
     }
 
     /**
@@ -51,7 +59,9 @@ class Totp
      */
     public function getValue(): string
     {
-        return Arr::get($this->totp, 'value', '');
+        /** @var string $value */
+        $value = Arr::get($this->totp, 'value', '');
+        return $value;
     }
 
 }

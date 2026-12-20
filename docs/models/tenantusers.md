@@ -8,7 +8,7 @@ The tenant owner cannot be removed as a tenant user.
 
 Allowed fields write:
 
-- `tenant`: ([Tenant ID](tenants.md)) Required, string
+- `tenant`: ([Tenant ID](tenants.md)) Required, string, cannot be changed once created
 - `user`: ([User ID](users.md)) Required, string
 
 Unique fields:

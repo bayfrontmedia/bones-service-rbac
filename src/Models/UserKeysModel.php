@@ -1,4 +1,4 @@
-<?php
+<?php /** @noinspection PhpPluralMixedCanBeReplacedWithArrayInspection */
 
 namespace Bayfront\BonesService\Rbac\Models;
 
@@ -62,7 +62,7 @@ class UserKeysModel extends RbacModel
      *
      * This associates the column in this model's table with the primary key of the related ResourceModel.
      *
-     * @var array
+     * @var array<string, string>
      */
     protected array $related_fields = [
         'user' => UsersModel::class
@@ -71,7 +71,7 @@ class UserKeysModel extends RbacModel
     /**
      * Fields which are required when creating resource.
      *
-     * @var array
+     * @var array<string>
      */
     protected array $required_fields = [
         'user',
@@ -84,7 +84,7 @@ class UserKeysModel extends RbacModel
      *
      * See: https://github.com/bayfrontmedia/php-validator/blob/master/docs/validator.md
      *
-     * @var array
+     * @var array<string, mixed>
      */
     protected array $allowed_fields_write = [
         'user' => 'isString|lengthEquals:36',
@@ -100,7 +100,7 @@ class UserKeysModel extends RbacModel
      *
      * Uniqueness of a single field as a string, or across multiple fields as an array.
      *
-     * @var array
+     * @var array<string|array<string>>
      */
     protected array $unique_fields = [
         [
@@ -112,7 +112,7 @@ class UserKeysModel extends RbacModel
     /**
      * Fields which can be read from the resource.
      *
-     * @var array
+     * @var array<string>
      */
     protected array $allowed_fields_read = [
         'id',
@@ -132,7 +132,7 @@ class UserKeysModel extends RbacModel
      *
      * When empty, all readable fields will be used.
      *
-     * @var array
+     * @var array<string>
      */
     protected array $search_fields = [
         'id',
@@ -177,10 +177,10 @@ class UserKeysModel extends RbacModel
      *
      * - Create UUID
      * - Create key, ensuring uniqueness
-     * - Ensure expires_at is set and valid
+     * - Ensure expires_at is set and valid (NULL when user.key.max_mins is 0 and not set)
      *
-     * @param array $fields
-     * @return array
+     * @param array<string, mixed> $fields
+     * @return array<string, mixed>
      * @throws InvalidFieldException
      */
     protected function onCreating(array $fields): array
@@ -190,16 +190,24 @@ class UserKeysModel extends RbacModel
 
         $fields['key_value'] = $this->createNewKey();
 
+        /** @var int $max_mins */
+        $max_mins = $this->rbacService->getConfig('user.key.max_mins', 0);
+
         if (!isset($fields['expires_at'])) {
 
-            $fields['expires_at'] = Time::getDateTime(time() + ($this->rbacService->getConfig('user.key.max_mins', 0) * 60));
+            if ($max_mins > 0) { // Otherwise, unlimited (NULL)
+                $fields['expires_at'] = Time::getDateTime(time() + ($max_mins * 60));
+            }
 
-        } else if ($this->rbacService->getConfig('user.key.max_mins', 0) > 0) {
+        } else if ($max_mins > 0) {
 
-            $exp = strtotime($fields['expires_at']);
+            /** @var string $expires_at */
+            $expires_at = $fields['expires_at'];
+
+            $exp = strtotime($expires_at);
 
             if ($exp < time()
-                || $exp > time() + ($this->rbacService->getConfig('user.key.max_mins', 0) * 60)) {
+                || $exp > time() + ($max_mins * 60)) {
                 throw new InvalidFieldException('Unable to create user key: Expiration is not valid');
             }
 
@@ -237,8 +245,8 @@ class UserKeysModel extends RbacModel
      * - Return raw key value once when created
      * - Transform fields
      *
-     * @param array $fields
-     * @return array
+     * @param array<mixed> $fields
+     * @return array<mixed>
      * @throws UnexpectedException
      */
     protected function onRead(array $fields): array
@@ -261,8 +269,8 @@ class UserKeysModel extends RbacModel
      * - Do not allow updating expires_at field
      *
      * @param OrmResource $existing
-     * @param array $fields (Fields to update)
-     * @return array
+     * @param array<string, mixed> $fields (Fields to update)
+     * @return array<string, mixed>
      * @throws InvalidFieldException
      */
     protected function onUpdating(OrmResource $existing, array $fields): array
@@ -280,7 +288,7 @@ class UserKeysModel extends RbacModel
      *
      * @param OrmResource $resource (Newly updated resource)
      * @param OrmResource $previous (Previously existing resource)
-     * @param array $fields (Updated fields)
+     * @param array<string, mixed> $fields (Updated fields)
      * @return void
      */
     protected function onUpdated(OrmResource $resource, OrmResource $previous, array $fields): void
@@ -293,8 +301,8 @@ class UserKeysModel extends RbacModel
      *
      * - Transform fields
      *
-     * @param array $fields
-     * @return array
+     * @param array<string, mixed> $fields
+     * @return array<string, mixed>
      * @throws UnexpectedException
      */
     protected function onWriting(array $fields): array
@@ -375,6 +383,7 @@ class UserKeysModel extends RbacModel
      * Trait: HasOmittedFields
      *
      * @inheritDoc
+     * @return array<string>
      */
     public function getOmittedFields(): array
     {
@@ -405,7 +414,9 @@ class UserKeysModel extends RbacModel
     {
 
         $raw_key = Str::random(36, 'alphanumeric');
-        $hashed_key = App::createHash($raw_key, App::getConfig('app.key', ''), 'sha256', true);
+        /** @var string $app_key */
+        $app_key = App::getConfig('app.key', '');
+        $hashed_key = App::createHash($raw_key, $app_key, 'sha256', true);
 
         if ($this->hashedKeyExists($hashed_key)) {
             return $this->createNewKey();
@@ -442,8 +453,11 @@ class UserKeysModel extends RbacModel
     public function findByKey(string $key): OrmResource
     {
 
+        /** @var string $app_key */
+        $app_key = App::getConfig('app.key', '');
+
         $key_id = $this->ormService->db->single("SELECT id FROM $this->table_name WHERE key_value = :keyValue", [
-            'keyValue' => App::createHash($key, App::getConfig('app.key', ''), 'sha256', true)
+            'keyValue' => App::createHash($key, $app_key, 'sha256', true)
         ]);
 
         if (!$key_id) {

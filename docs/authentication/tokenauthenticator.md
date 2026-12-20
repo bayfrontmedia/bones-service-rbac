@@ -22,6 +22,7 @@ Revokes tokens on errors as needed.
 **Throws:**
 
 - `Bayfront\BonesService\Rbac\Exceptions\Authentication\InvalidTokenException`
+- `Bayfront\BonesService\Rbac\Exceptions\Authentication\TokenDoesNotExistException`
 - `Bayfront\BonesService\Rbac\Exceptions\Authentication\UnexpectedAuthenticationException`
 - `Bayfront\BonesService\Rbac\Exceptions\Authentication\UserDisabledException`
 - `Bayfront\BonesService\Rbac\Exceptions\Authentication\UserDoesNotExistException`

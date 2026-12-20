@@ -4,7 +4,7 @@ The `Bayfront\BonesService\Rbac\Models\TenantPermissionsModel` is used to manage
 
 Allowed fields write:
 
-- `tenant`: ([Tenant ID](tenants.md)) Required, string
+- `tenant`: ([Tenant ID](tenants.md)) Required, string, cannot be changed once created
 - `permission`: ([Permission ID](permissions.md)) Required, string
 
 Unique fields:

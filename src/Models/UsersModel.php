@@ -1,4 +1,4 @@
-<?php
+<?php /** @noinspection PhpPluralMixedCanBeReplacedWithArrayInspection */
 
 namespace Bayfront\BonesService\Rbac\Models;
 
@@ -64,14 +64,14 @@ class UsersModel extends RbacModel
      *
      * This associates the column in this model's table with the primary key of the related ResourceModel.
      *
-     * @var array
+     * @var array<string, string>
      */
     protected array $related_fields = [];
 
     /**
      * Fields which are required when creating resource.
      *
-     * @var array
+     * @var array<string>
      */
     protected array $required_fields = [
         'email',
@@ -84,7 +84,7 @@ class UsersModel extends RbacModel
      *
      * See: https://github.com/bayfrontmedia/php-validator/blob/master/docs/validator.md
      *
-     * @var array
+     * @var array<string, mixed>
      */
     protected array $allowed_fields_write = [
         'email' => 'email|maxLength:255',
@@ -100,7 +100,7 @@ class UsersModel extends RbacModel
      *
      * Uniqueness of a single field as a string, or across multiple fields as an array.
      *
-     * @var array
+     * @var array<string|array<string>>
      */
     protected array $unique_fields = [
         'email'
@@ -109,7 +109,7 @@ class UsersModel extends RbacModel
     /**
      * Fields which can be read from the resource.
      *
-     * @var array
+     * @var array<string>
      */
     protected array $allowed_fields_read = [
         'id',
@@ -128,7 +128,7 @@ class UsersModel extends RbacModel
      *
      * When empty, all readable fields will be used.
      *
-     * @var array
+     * @var array<string>
      */
     protected array $search_fields = [
         'id',
@@ -174,8 +174,8 @@ class UsersModel extends RbacModel
      * - Hash password
      * - Remove meta keys with null value
      *
-     * @param array $fields
-     * @return array
+     * @param array<string, mixed> $fields
+     * @return array<string, mixed>
      * @throws UnexpectedException
      * @throws InvalidFieldException
      */
@@ -191,7 +191,10 @@ class UsersModel extends RbacModel
             throw new UnexpectedException('Unable to create user: Error creating salt');
         }
 
-        $fields['password'] = App::createPasswordHash($this->ormService->filters->doFilter('rbac.user.password', Arr::get($fields, 'password', '')), $fields['salt']);
+        /** @var string $password */
+        $password = $this->ormService->filters->doFilter('rbac.user.password', Arr::get($fields, 'password', ''));
+
+        $fields['password'] = App::createPasswordHash($password, $fields['salt']);
 
         if (isset($fields['meta']) && is_array($fields['meta'])) {
             $fields['meta'] = $this->defineNullableJsonField($fields['meta']);
@@ -227,8 +230,8 @@ class UsersModel extends RbacModel
      *
      * - Transform fields
      *
-     * @param array $fields
-     * @return array
+     * @param array<mixed> $fields
+     * @return array<mixed>
      * @throws UnexpectedException
      */
     protected function onRead(array $fields): array
@@ -247,8 +250,8 @@ class UsersModel extends RbacModel
      * - Merge meta if exists
      *
      * @param OrmResource $existing
-     * @param array $fields (Fields to update)
-     * @return array
+     * @param array<string, mixed> $fields (Fields to update)
+     * @return array<string, mixed>
      * @throws DoesNotExistException
      * @throws InvalidFieldException
      */
@@ -257,6 +260,7 @@ class UsersModel extends RbacModel
 
         if (isset($fields['password'])) {
 
+            /** @var string|false $salt */
             $salt = $this->ormService->db->single("SELECT salt FROM $this->table_name WHERE $this->primary_key = :id", [
                 'id' => $existing->getPrimaryKey()
             ]);
@@ -265,7 +269,10 @@ class UsersModel extends RbacModel
                 throw new DoesNotExistException('Unable to update user: User salt does not exist');
             }
 
-            $fields['password'] = App::createPasswordHash($this->ormService->filters->doFilter('rbac.user.password', $fields['password']), $salt);
+            /** @var string $password */
+            $password = $this->ormService->filters->doFilter('rbac.user.password', $fields['password']);
+
+            $fields['password'] = App::createPasswordHash($password, $salt);
 
         }
 
@@ -282,7 +289,7 @@ class UsersModel extends RbacModel
      *
      * @param OrmResource $resource (Newly updated resource)
      * @param OrmResource $previous (Previously existing resource)
-     * @param array $fields (Updated fields)
+     * @param array<string, mixed> $fields (Updated fields)
      * @return void
      */
     protected function onUpdated(OrmResource $resource, OrmResource $previous, array $fields): void
@@ -304,8 +311,8 @@ class UsersModel extends RbacModel
      *
      * - Transform fields
      *
-     * @param array $fields
-     * @return array
+     * @param array<string, mixed> $fields
+     * @return array<string, mixed>
      * @throws UnexpectedException
      */
     protected function onWriting(array $fields): array
@@ -404,6 +411,7 @@ class UsersModel extends RbacModel
      * Trait: HasOmittedFields
      *
      * @inheritDoc
+     * @return array<string>
      */
     public function getOmittedFields(): array
     {
@@ -486,6 +494,7 @@ class UsersModel extends RbacModel
 
     /**
      * Delete all unverified users created and never updated.
+     * Users who own a tenant are skipped, as tenant owners cannot be deleted.
      *
      * NOTE:
      * When $new_users_only is false, existing users who update their email address but have not yet
@@ -504,22 +513,27 @@ class UsersModel extends RbacModel
         }
 
         $table = $this->getTableName();
+        $tenants_table = $this->rbacService->getTableName($this->rbacService::TABLE_TENANTS);
         $datetime = date('Y-m-d H:i:s', $timestamp);
+
+        // Tenant owners cannot be deleted, so they are skipped
 
         if ($new_users_only === true) {
 
-            $unverified = $this->ormService->db->select("SELECT id FROM $table WHERE created_at < :datetime AND updated_at IS NULL AND verified_at IS NULL", [
+            $unverified = $this->ormService->db->select("SELECT id FROM $table WHERE created_at < :datetime AND updated_at IS NULL AND verified_at IS NULL AND id NOT IN (SELECT owner FROM $tenants_table WHERE owner IS NOT NULL)", [
                 'datetime' => $datetime
             ]);
 
         } else {
 
-            $unverified = $this->ormService->db->select("SELECT id FROM $table WHERE created_at < :datetime AND (updated_at IS NULL OR updated_at < :datetime) AND verified_at IS NULL", [
-                'datetime' => $datetime
+            $unverified = $this->ormService->db->select("SELECT id FROM $table WHERE created_at < :datetime AND (updated_at IS NULL OR updated_at < :updatedDatetime) AND verified_at IS NULL AND id NOT IN (SELECT owner FROM $tenants_table WHERE owner IS NOT NULL)", [
+                'datetime' => $datetime,
+                'updatedDatetime' => $datetime
             ]);
 
         }
 
+        /** @var array<array{id: string}> $unverified */
         foreach ($unverified as $uv) {
             $this->delete($uv['id']);
         }

@@ -6,7 +6,7 @@ This model uses the [Castable](https://github.com/bayfrontmedia/bones-service-or
 
 Upon successful creation, the owner will be added to the tenant as a tenant user.
 If updating the tenant owner, the user must exist as a tenant user.
-If the tenant owner is updated, the `rbac.tenant.owner.updated` [event](../events.md) will be executed.
+After the tenant owner is successfully updated, the `rbac.tenant.owner.updated` [event](../events.md) will be executed.
 
 This service only checks if the tenant is enabled when calculating [user permissions](../user.md#getpermissions).
 Any other use-cases should be handled at the app-level

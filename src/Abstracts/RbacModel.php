@@ -15,9 +15,17 @@ abstract class RbacModel extends ResourceModel
         $this->rbacService = $rbacService;
 
         $this->table_name = $rbacService->getTableName($table);
-        $this->default_limit = $rbacService->getConfig('model.' . $table . '.default_limit', $rbacService->ormService->getConfig('default_limit', 100));
-        $this->max_limit = $rbacService->getConfig('model.' . $table . '.max_limit', $rbacService->ormService->getConfig('max_limit', -1));
-        $this->max_related_depth = $rbacService->getConfig('model.' . $table . '.max_related_depth', $rbacService->ormService->getConfig('max_related_depth', 3));
+
+        /** @var int $default_limit */
+        $default_limit = $rbacService->getConfig('model.' . $table . '.default_limit', $rbacService->ormService->getConfig('default_limit', 100));
+        /** @var int $max_limit */
+        $max_limit = $rbacService->getConfig('model.' . $table . '.max_limit', $rbacService->ormService->getConfig('max_limit', -1));
+        /** @var int $max_related_depth */
+        $max_related_depth = $rbacService->getConfig('model.' . $table . '.max_related_depth', $rbacService->ormService->getConfig('max_related_depth', 3));
+
+        $this->default_limit = $default_limit;
+        $this->max_limit = $max_limit;
+        $this->max_related_depth = $max_related_depth;
 
         parent::__construct($rbacService->ormService);
     }

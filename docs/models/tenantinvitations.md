@@ -7,6 +7,8 @@ This model uses the [Prunable](https://github.com/bayfrontmedia/bones-service-or
 Resources are prunable using the `expires_at` field.
 
 The `expires_at` field will be defined on creation using the `invitation_duration` [config value](../setup.md#configuration).
+When `invitation_duration` is `0`, `expires_at` will be `null` and the invitation will not expire.
+The `role` must belong to the `tenant` when the invitation is created or updated.
 Upon successful creation, the `rbac.tenant.invitation.created` [event](../events.md) will be executed.
 
 Allowed fields write:

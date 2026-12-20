@@ -2,6 +2,8 @@
 
 The `Bayfront\BonesService\Rbac\Models\TenantUserTeamsModel` is used to manage the teams of tenant users.
 
+The `tenant_user` and `team` must belong to the same tenant when created or updated.
+
 Allowed fields write:
 
 - `tenant_user`: ([Tenant user ID](tenantusers.md)) Required, string

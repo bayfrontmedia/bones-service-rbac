@@ -76,7 +76,9 @@ trait HasProtectedPrefix
      */
     public function getProtectedPrefix(): string
     {
-        return $this->rbacService->getConfig('protected_prefix', '_app-');
+        /** @var string $prefix */
+        $prefix = $this->rbacService->getConfig('protected_prefix', '_app-');
+        return $prefix;
     }
 
     /**
@@ -116,16 +118,16 @@ trait HasProtectedPrefix
      * Filter fields to handle protected prefix.
      * Add to ResourceModel's onWriting method.
      *
-     * @param array $fields
-     * @return array
+     * @param array<string, mixed> $fields
+     * @return array<string, mixed>
      * @throws InvalidFieldException
      */
     protected function filterProtectedPrefixWriting(array $fields): array
     {
 
-        if ($this->only_protected === true && !str_starts_with(Arr::get($fields, $this->getColumnName(), ''), $this->getProtectedPrefix())) {
+        if ($this->only_protected === true && !$this->isProtected(Arr::get($fields, $this->getColumnName(), ''))) {
             throw new InvalidFieldException('Unable to write: Column must be protected');
-        } else if ($this->with_protected === false && str_starts_with(Arr::get($fields, $this->getColumnName(), ''), $this->getProtectedPrefix())) {
+        } else if ($this->with_protected === false && $this->isProtected(Arr::get($fields, $this->getColumnName(), ''))) {
             throw new InvalidFieldException('Unable to write: Column is protected');
         }
 
@@ -146,13 +148,13 @@ trait HasProtectedPrefix
 
         if ($this->only_protected === true) {
 
-            if (!str_starts_with($resource->get($this->getColumnName(), ''), $this->getProtectedPrefix())) {
+            if (!$this->isProtected($resource->get($this->getColumnName(), ''))) {
                 throw new InvalidFieldException('Unable to delete: Column must be protected');
             }
 
         } else if ($this->with_protected === false) {
 
-            if (str_starts_with($resource->get($this->getColumnName(), ''), $this->getProtectedPrefix())) {
+            if ($this->isProtected($resource->get($this->getColumnName(), ''))) {
                 throw new InvalidFieldException('Unable to delete: Column is protected');
             }
 
@@ -170,6 +172,59 @@ trait HasProtectedPrefix
     {
         $this->with_protected = false;
         $this->only_protected = false;
+    }
+
+    /**
+     * Does value begin with the protected prefix?
+     * Case-insensitive, the same as the database comparison.
+     *
+     * @param mixed $value
+     * @return bool
+     */
+    private function isProtected(mixed $value): bool
+    {
+        return is_string($value) && str_starts_with(strtolower($value), strtolower($this->getProtectedPrefix()));
+    }
+
+    /**
+     * Name of the outermost ResourceModel function in progress.
+     *
+     * @var string
+     */
+    private string $protected_prefix_function = '';
+
+    /**
+     * Track the outermost ResourceModel function in progress.
+     *
+     * @inheritDoc
+     */
+    protected function doBegin(string $function): void
+    {
+
+        if ($this->protected_prefix_function === '') {
+            $this->protected_prefix_function = $function;
+        }
+
+        parent::doBegin($function);
+
+    }
+
+    /**
+     * Reset protected prefix filter when the outermost ResourceModel function exits,
+     * including when an exception is thrown.
+     *
+     * @inheritDoc
+     */
+    protected function doReset(string $function): void
+    {
+
+        parent::doReset($function);
+
+        if ($function === $this->protected_prefix_function) {
+            $this->protected_prefix_function = '';
+            $this->resetProtectedPrefixFilter();
+        }
+
     }
 
     /*
@@ -192,13 +247,14 @@ trait HasProtectedPrefix
 
         $json = new IsJson($meta_value);
 
-        if (!$json->isValid()) {
+        if (!is_string($meta_value) || !$json->isValid()) {
             throw new OrmServiceException('Unable to get TOTP: Invalid format');
         }
 
+        /** @var array<string, mixed>|scalar|null $meta_value */
         $meta_value = json_decode($meta_value, true);
 
-        if (!isset($meta_value['created_at']) || !isset($meta_value['expires_at']) || !isset($meta_value['value'])) {
+        if (!is_array($meta_value) || !isset($meta_value['created_at']) || !isset($meta_value['expires_at']) || !isset($meta_value['value'])) {
             throw new OrmServiceException('Unable to get TOTP: Invalid or missing key(s)');
         }
 
@@ -336,6 +392,7 @@ trait HasProtectedPrefix
 
         $table = $this->getTableName();
 
+        /** @var array<array{id: string, meta_value: string}> $requests */
         $requests = $this->ormService->db->select("SELECT id, meta_value FROM $table WHERE meta_key = :metaKey", [
             'metaKey' => $meta_key
         ]);
@@ -347,13 +404,13 @@ trait HasProtectedPrefix
             try {
                 $this->getTotpFromMetaValue($request['meta_value']);
             } catch (OrmServiceException) {
-                $delete_ids[] = "'" . $request['id'] . "'";
+                $delete_ids[] = $request['id'];
             }
 
         }
 
         if (!empty($delete_ids)) {
-            $this->ormService->db->query("DELETE FROM $table WHERE id IN (" . implode(',', $delete_ids) . ")");
+            $this->ormService->db->query("DELETE FROM $table WHERE id IN (" . implode(',', array_fill(0, count($delete_ids), '?')) . ")", $delete_ids);
         }
 
     }
