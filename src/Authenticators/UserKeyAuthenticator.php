@@ -71,7 +71,9 @@ class UserKeyAuthenticator
          * These can be bulk pruned/deleted by the application as needed.
          */
 
-        if (Time::inPast(Arr::get($user_key, 'expires_at', Time::getDateTime()))) {
+        $expires_at = Arr::get($user_key, 'expires_at');
+
+        if (is_string($expires_at) && Time::inPast($expires_at)) { // NULL never expires
             throw new ExpiredUserKeyException('Unable to authenticate user: User key is expired');
         }
 

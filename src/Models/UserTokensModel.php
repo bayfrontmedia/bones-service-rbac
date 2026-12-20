@@ -1,4 +1,4 @@
-<?php
+<?php /** @noinspection PhpPluralMixedCanBeReplacedWithArrayInspection */
 
 namespace Bayfront\BonesService\Rbac\Models;
 
@@ -64,7 +64,7 @@ class UserTokensModel extends RbacModel
      *
      * This associates the column in this model's table with the primary key of the related ResourceModel.
      *
-     * @var array
+     * @var array<string, string>
      */
     protected array $related_fields = [
         'user' => UsersModel::class
@@ -73,7 +73,7 @@ class UserTokensModel extends RbacModel
     /**
      * Fields which are required when creating resource.
      *
-     * @var array
+     * @var array<string>
      */
     protected array $required_fields = [
         'user',
@@ -87,7 +87,7 @@ class UserTokensModel extends RbacModel
      *
      * See: https://github.com/bayfrontmedia/php-validator/blob/master/docs/validator.md
      *
-     * @var array
+     * @var array<string, mixed>
      */
     protected array $allowed_fields_write = [
         'user' => 'isString|lengthEquals:36',
@@ -103,14 +103,14 @@ class UserTokensModel extends RbacModel
      *
      * Uniqueness of a single field as a string, or across multiple fields as an array.
      *
-     * @var array
+     * @var array<string|array<string>>
      */
     protected array $unique_fields = [];
 
     /**
      * Fields which can be read from the resource.
      *
-     * @var array
+     * @var array<string>
      */
     protected array $allowed_fields_read = [
         'id',
@@ -128,7 +128,7 @@ class UserTokensModel extends RbacModel
      *
      * When empty, all readable fields will be used.
      *
-     * @var array
+     * @var array<string>
      */
     protected array $search_fields = [
         'id',
@@ -173,8 +173,8 @@ class UserTokensModel extends RbacModel
      *
      * - Create UUID
      *
-     * @param array $fields
-     * @return array
+     * @param array<string, mixed> $fields
+     * @return array<string, mixed>
      * @throws InvalidFieldException
      */
     protected function onCreating(array $fields): array
@@ -215,8 +215,8 @@ class UserTokensModel extends RbacModel
     /**
      * Filter fields after a resource is read.
      *
-     * @param array $fields
-     * @return array
+     * @param array<mixed> $fields
+     * @return array<mixed>
      * @throws UnexpectedException
      */
     protected function onRead(array $fields): array
@@ -230,8 +230,8 @@ class UserTokensModel extends RbacModel
      * Filter fields before updating resource.
      *
      * @param OrmResource $existing
-     * @param array $fields (Fields to update)
-     * @return array
+     * @param array<string, mixed> $fields (Fields to update)
+     * @return array<string, mixed>
      * @throws InvalidFieldException
      */
     protected function onUpdating(OrmResource $existing, array $fields): array
@@ -250,7 +250,7 @@ class UserTokensModel extends RbacModel
      *
      * @param OrmResource $resource (Newly updated resource)
      * @param OrmResource $previous (Previously existing resource)
-     * @param array $fields (Updated fields)
+     * @param array<string, mixed> $fields (Updated fields)
      * @return void
      */
     protected function onUpdated(OrmResource $resource, OrmResource $previous, array $fields): void
@@ -263,8 +263,8 @@ class UserTokensModel extends RbacModel
      *
      * - Filter protected meta prefix
      *
-     * @param array $fields
-     * @return array
+     * @param array<string, mixed> $fields
+     * @return array<string, mixed>
      * @throws UnexpectedException
      */
     protected function onWriting(array $fields): array
@@ -350,7 +350,7 @@ class UserTokensModel extends RbacModel
      *
      * @param string $user_id
      * @param string $type
-     * @return array
+     * @return array<mixed>
      * @throws InvalidRequestException
      * @throws UnexpectedException
      */
@@ -395,9 +395,14 @@ class UserTokensModel extends RbacModel
     private function createJwt(string $user_id, string $type, int $now, int $exp, string $jti = ''): string
     {
 
-        $jwt = new Jwt(App::getConfig('app.key'));
+        /** @var string $app_key */
+        $app_key = App::getConfig('app.key');
+        $jwt = new Jwt($app_key);
 
-        $payload = array_merge($this->ormService->filters->doFilter('rbac.token.payload', []), [
+        /** @var array<string, mixed> $filtered_payload */
+        $filtered_payload = $this->ormService->filters->doFilter('rbac.token.payload', []);
+
+        $payload = array_merge($filtered_payload, [
             'type' => $type
         ]);
 
@@ -420,7 +425,7 @@ class UserTokensModel extends RbacModel
      * @param string $user_id
      * @param string $type (TOKEN_TYPE_* constant)
      * @param string|null $ip (IP address which made the request)
-     * @param array|null $meta (Metadata)
+     * @param array<mixed>|null $meta (Metadata)
      * @return string
      * @throws UnexpectedException
      */
@@ -431,7 +436,9 @@ class UserTokensModel extends RbacModel
 
         if ($type == self::TOKEN_TYPE_ACCESS) {
 
-            $exp = $now + ($this->rbacService->getConfig('user.token.access_duration', 5) * 60);
+            /** @var int $duration */
+            $duration = $this->rbacService->getConfig('user.token.access_duration', 5);
+            $exp = $now + ($duration * 60);
 
             $jti = '';
 
@@ -451,6 +458,7 @@ class UserTokensModel extends RbacModel
                     throw new UnexpectedException('Unable to create access token: ' . $e->getMessage());
                 }
 
+                /** @var string $jti */
                 $jti = $token->getPrimaryKey();
 
             }
@@ -459,7 +467,9 @@ class UserTokensModel extends RbacModel
 
         } else if ($type == self::TOKEN_TYPE_REFRESH) {
 
-            $exp = $now + ($this->rbacService->getConfig('user.token.refresh_duration', 10080) * 60);
+            /** @var int $duration */
+            $duration = $this->rbacService->getConfig('user.token.refresh_duration', 10080);
+            $exp = $now + ($duration * 60);
 
             try {
 
@@ -475,7 +485,10 @@ class UserTokensModel extends RbacModel
                 throw new UnexpectedException('Unable to create refresh token: ' . $e->getMessage());
             }
 
-            return $this->createJwt($user_id, self::TOKEN_TYPE_REFRESH, $now, $exp, $token->getPrimaryKey());
+            /** @var string $jti */
+            $jti = $token->getPrimaryKey();
+
+            return $this->createJwt($user_id, self::TOKEN_TYPE_REFRESH, $now, $exp, $jti);
 
         } else {
             throw new UnexpectedException('Unable to create token: Invalid type');
@@ -489,12 +502,14 @@ class UserTokensModel extends RbacModel
      * NOTE: This does not perform any validation.
      *
      * @param string $token
-     * @return array
+     * @return array<mixed>
      * @throws UnexpectedException
      */
     public function readToken(string $token): array
     {
-        $jwt = new Jwt(App::getConfig('app.key'));
+        /** @var string $app_key */
+        $app_key = App::getConfig('app.key');
+        $jwt = new Jwt($app_key);
 
         try {
             $arr = $jwt->decode($token, false);
@@ -502,7 +517,9 @@ class UserTokensModel extends RbacModel
             throw new UnexpectedException('Unable to read token payload: Unexpected error');
         }
 
-        return Arr::get($arr, 'payload', []);
+        /** @var array<mixed> $payload */
+        $payload = Arr::get($arr, 'payload', []);
+        return $payload;
     }
 
     /**

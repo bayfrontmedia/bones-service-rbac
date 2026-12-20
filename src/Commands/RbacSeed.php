@@ -18,6 +18,7 @@ use Bayfront\BonesService\Rbac\Models\UserKeysModel;
 use Bayfront\BonesService\Rbac\Models\UsersModel;
 use Bayfront\BonesService\Rbac\RbacService;
 use Symfony\Component\Console\Command\Command;
+use Symfony\Component\Console\Helper\QuestionHelper;
 use Symfony\Component\Console\Helper\Table;
 use Symfony\Component\Console\Input\InputInterface;
 use Symfony\Component\Console\Input\InputOption;
@@ -61,10 +62,10 @@ class RbacSeed extends Command
 
         if (!$input->getOption('force')) {
 
+            /** @var QuestionHelper $helper */
             $helper = $this->getHelper('question');
             $question = new ConfirmationQuestion('This action will update the database. Are you sure you wish to continue with this action? [y/n]', false);
 
-            /** @noinspection PhpPossiblePolymorphicInvocationInspection */
             if (!$helper->ask($input, $output, $question)) {
 
                 $output->writeln('<info>RBAC service seeding aborted!</info>');
@@ -251,7 +252,12 @@ class RbacSeed extends Command
                 'description' => 'All employees'
             ]);
 
-            $tu_admin = $tenantUsers->findByUserId($tenant->getPrimaryKey(), $user_owner->getPrimaryKey());
+            /** @var string $tenant_id */
+            $tenant_id = $tenant->getPrimaryKey();
+            /** @var string $user_owner_id */
+            $user_owner_id = $user_owner->getPrimaryKey();
+
+            $tu_admin = $tenantUsers->findByUserId($tenant_id, $user_owner_id);
 
             $tenantUserTeams->create([
                 'team' => $team->getPrimaryKey(),
@@ -292,7 +298,10 @@ class RbacSeed extends Command
 
         $table->render();
 
-        $output->writeLn('<info>Owner user key:</info> ' . Arr::get($user_key->read(), 'key_value', ''));
+        /** @var string $key_value */
+        $key_value = Arr::get($user_key->read(), 'key_value', '');
+
+        $output->writeLn('<info>Owner user key:</info> ' . $key_value);
 
         $output->writeLn('<info>Seeding complete!</info>');
 

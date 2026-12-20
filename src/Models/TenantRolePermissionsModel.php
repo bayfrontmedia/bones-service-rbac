@@ -1,7 +1,8 @@
-<?php
+<?php /** @noinspection PhpPluralMixedCanBeReplacedWithArrayInspection */
 
 namespace Bayfront\BonesService\Rbac\Models;
 
+use Bayfront\BonesService\Orm\Exceptions\InvalidFieldException;
 use Bayfront\BonesService\Orm\OrmResource;
 use Bayfront\BonesService\Rbac\Abstracts\RbacModel;
 use Bayfront\BonesService\Rbac\RbacService;
@@ -51,7 +52,7 @@ class TenantRolePermissionsModel extends RbacModel
      *
      * This associates the column in this model's table with the primary key of the related ResourceModel.
      *
-     * @var array
+     * @var array<string, string>
      */
     protected array $related_fields = [
         'role' => TenantRolesModel::class,
@@ -61,7 +62,7 @@ class TenantRolePermissionsModel extends RbacModel
     /**
      * Fields which are required when creating resource.
      *
-     * @var array
+     * @var array<string>
      */
     protected array $required_fields = [
         'role',
@@ -74,7 +75,7 @@ class TenantRolePermissionsModel extends RbacModel
      *
      * See: https://github.com/bayfrontmedia/php-validator/blob/master/docs/validator.md
      *
-     * @var array
+     * @var array<string, mixed>
      */
     protected array $allowed_fields_write = [
         'role' => 'isString|lengthEquals:36',
@@ -87,7 +88,7 @@ class TenantRolePermissionsModel extends RbacModel
      *
      * Uniqueness of a single field as a string, or across multiple fields as an array.
      *
-     * @var array
+     * @var array<string|array<string>>
      */
     protected array $unique_fields = [
         [
@@ -99,7 +100,7 @@ class TenantRolePermissionsModel extends RbacModel
     /**
      * Fields which can be read from the resource.
      *
-     * @var array
+     * @var array<string>
      */
     protected array $allowed_fields_read = [
         'id',
@@ -115,7 +116,7 @@ class TenantRolePermissionsModel extends RbacModel
      *
      * When empty, all readable fields will be used.
      *
-     * @var array
+     * @var array<string>
      */
     protected array $search_fields = [
         'id',
@@ -156,13 +157,20 @@ class TenantRolePermissionsModel extends RbacModel
     /**
      * Filter fields before creating resource.
      *
+     * - Ensure role and tenant_permission belong to the same tenant
      * - Create UUID
      *
-     * @param array $fields
-     * @return array
+     * @param array<string, mixed> $fields
+     * @return array<string, mixed>
+     * @throws InvalidFieldException
      */
     protected function onCreating(array $fields): array
     {
+
+        if (!$this->permissionInRoleTenant($fields['role'], $fields['tenant_permission'])) {
+            throw new InvalidFieldException('Unable to create tenant role permission: Tenant permission does not exist in tenant');
+        }
+
         $fields['id'] = $this->createUuid();
         return $fields;
     }
@@ -192,8 +200,8 @@ class TenantRolePermissionsModel extends RbacModel
     /**
      * Filter fields after a resource is read.
      *
-     * @param array $fields
-     * @return array
+     * @param array<mixed> $fields
+     * @return array<mixed>
      */
     protected function onRead(array $fields): array
     {
@@ -203,12 +211,24 @@ class TenantRolePermissionsModel extends RbacModel
     /**
      * Filter fields before updating resource.
      *
+     * - Ensure role and tenant_permission belong to the same tenant
+     *
      * @param OrmResource $existing
-     * @param array $fields (Fields to update)
-     * @return array
+     * @param array<string, mixed> $fields (Fields to update)
+     * @return array<string, mixed>
+     * @throws InvalidFieldException
      */
     protected function onUpdating(OrmResource $existing, array $fields): array
     {
+
+        if (isset($fields['role']) || isset($fields['tenant_permission'])) {
+
+            if (!$this->permissionInRoleTenant($fields['role'] ?? $existing->get('role', ''), $fields['tenant_permission'] ?? $existing->get('tenant_permission', ''))) {
+                throw new InvalidFieldException('Unable to update tenant role permission: Tenant permission does not exist in tenant');
+            }
+
+        }
+
         return $fields;
     }
 
@@ -217,7 +237,7 @@ class TenantRolePermissionsModel extends RbacModel
      *
      * @param OrmResource $resource (Newly updated resource)
      * @param OrmResource $previous (Previously existing resource)
-     * @param array $fields (Updated fields)
+     * @param array<string, mixed> $fields (Updated fields)
      * @return void
      */
     protected function onUpdated(OrmResource $resource, OrmResource $previous, array $fields): void
@@ -228,8 +248,8 @@ class TenantRolePermissionsModel extends RbacModel
     /**
      * Filter fields before writing to resource (creating and updating).
      *
-     * @param array $fields
-     * @return array
+     * @param array<string, mixed> $fields
+     * @return array<string, mixed>
      */
     protected function onWriting(array $fields): array
     {
@@ -300,5 +320,29 @@ class TenantRolePermissionsModel extends RbacModel
      * | Model-specific
      * |--------------------------------------------------------------------------
      */
+
+    /**
+     * Does tenant permission belong to the same tenant as the role?
+     *
+     * @param mixed $role_id
+     * @param mixed $tenant_permission_id
+     * @return bool
+     */
+    private function permissionInRoleTenant(mixed $role_id, mixed $tenant_permission_id): bool
+    {
+
+        if (!is_string($role_id) || !is_string($tenant_permission_id)) {
+            return false;
+        }
+
+        $table_a = $this->rbacService->getTableName($this->rbacService::TABLE_TENANT_ROLES);
+        $table_b = $this->rbacService->getTableName($this->rbacService::TABLE_TENANT_PERMISSIONS);
+
+        return $this->ormService->db->single("SELECT COUNT(*) FROM $table_a a INNER JOIN $table_b b ON b.tenant = a.tenant WHERE a.id = :role AND b.id = :tenantPermission", [
+            'role' => $role_id,
+            'tenantPermission' => $tenant_permission_id
+        ]) > 0;
+
+    }
 
 }

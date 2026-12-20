@@ -14,6 +14,46 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `Fixed` for any bug fixes.
 - `Security` in case of vulnerabilities
 
+## [1.7.0] - 2026.12.19
+
+### Added
+
+- Added PHPUnit tests, PHPStan analysis and a GitHub Actions workflow
+
+### Changed
+
+- Updated minimum PHP version to `8.2`, minimum Bones version to `5.3.8` and updated dependencies
+- The `rbac.tenant.owner.updated` event is executed after the tenant has been updated instead of before
+- `UsersModel::deleteUnverified()` skips users who own a tenant instead of throwing an exception
+- Improved performance of `User` and `Tenant` meta methods by caching values which do not exist
+- Improved performance of `User::getPermissions()` by not querying permissions for users with no roles
+- `HasProtectedPrefix::deleteExpiredTotps()` uses query parameters
+- Added array value types to docblocks
+
+### Fixed
+
+- Fixed bug in `TokenAuthenticator` where access tokens could not be authenticated when `user.token.revocable` is `false`
+- Fixed bug where an `invitation_duration` or `user.key.max_mins` config value of `0` caused tenant invitations and user keys
+to expire immediately instead of never expiring
+- Fixed `TypeError` in `User::getMeta()` and `Tenant::getMeta()` when the `meta` field is `null`
+- Fixed bug where the protected prefix filter was not reset when an exception was thrown
+
+### Security
+
+- Added validation to ensure related resources belong to the same tenant when creating or updating:
+  - `TenantInvitationsModel`: `tenant` and `role`
+  - `TenantRolePermissionsModel`: `role` and `tenant_permission`
+  - `TenantUserRolesModel`: `tenant_user` and `role`
+  - `TenantUserTeamsModel`: `tenant_user` and `team`
+- The `tenant` field of `TenantRolesModel`, `TenantTeamsModel`, `TenantUsersModel` and `TenantPermissionsModel`
+cannot be changed once created
+- `User` roles, teams and permissions only include those which belong to the tenant, ignoring any existing
+cross-tenant relationships
+- Protected prefix checks are case-insensitive, the same as the database comparison
+- `RbacService::hashMatches()` uses a timing-safe comparison
+- `PasswordAuthenticator` hashes the password when the user does not exist, so the response time does not reveal
+which users exist
+
 ## [1.6.0] - 2026.11.22
 
 ### Changed

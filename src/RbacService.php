@@ -1,4 +1,4 @@
-<?php
+<?php /** @noinspection PhpPluralMixedCanBeReplacedWithArrayInspection */
 
 namespace Bayfront\BonesService\Rbac;
 
@@ -15,6 +15,8 @@ class RbacService extends Service
 {
 
     public OrmService $ormService;
+
+    /** @var array<mixed> */
     private array $config;
 
     /**
@@ -22,7 +24,7 @@ class RbacService extends Service
      * EventService is required by the abstract service.
      *
      * @param OrmService $ormService
-     * @param array $config
+     * @param array<mixed> $config
      * @throws RbacServiceException
      */
     public function __construct(OrmService $ormService, array $config = [])
@@ -90,7 +92,9 @@ class RbacService extends Service
      */
     public function getTableName(string $table): string
     {
-        return $this->getConfig('table_prefix', '') . $table;
+        /** @var string $prefix */
+        $prefix = $this->getConfig('table_prefix', '');
+        return $prefix . $table;
     }
 
     /**
@@ -101,7 +105,9 @@ class RbacService extends Service
      */
     public function createHash(string $raw_value): string
     {
-        return App::createHash($raw_value, App::getConfig('app.key', ''));
+        /** @var string $app_key */
+        $app_key = App::getConfig('app.key', '');
+        return App::createHash($raw_value, $app_key);
     }
 
     /**
@@ -113,7 +119,9 @@ class RbacService extends Service
      */
     public function hashMatches(string $hash, string $raw_value): bool
     {
-        return $hash === App::createHash($raw_value, App::getConfig('app.key', ''));
+        /** @var string $app_key */
+        $app_key = App::getConfig('app.key', '');
+        return hash_equals($hash, App::createHash($raw_value, $app_key));
     }
 
     // TOTP types

@@ -1,4 +1,4 @@
-<?php
+<?php /** @noinspection PhpPluralMixedCanBeReplacedWithArrayInspection */
 
 namespace Bayfront\BonesService\Rbac\Models;
 
@@ -59,7 +59,7 @@ class TenantsModel extends RbacModel
      *
      * This associates the column in this model's table with the primary key of the related ResourceModel.
      *
-     * @var array
+     * @var array<string, string>
      */
     protected array $related_fields = [
         'owner' => UsersModel::class
@@ -68,7 +68,7 @@ class TenantsModel extends RbacModel
     /**
      * Fields which are required when creating resource.
      *
-     * @var array
+     * @var array<string>
      */
     protected array $required_fields = [
         'owner',
@@ -82,7 +82,7 @@ class TenantsModel extends RbacModel
      *
      * See: https://github.com/bayfrontmedia/php-validator/blob/master/docs/validator.md
      *
-     * @var array
+     * @var array<string, mixed>
      */
     protected array $allowed_fields_write = [
         'owner' => 'isString|lengthEquals:36',
@@ -98,7 +98,7 @@ class TenantsModel extends RbacModel
      *
      * Uniqueness of a single field as a string, or across multiple fields as an array.
      *
-     * @var array
+     * @var array<string|array<string>>
      */
     protected array $unique_fields = [
         'domain'
@@ -107,7 +107,7 @@ class TenantsModel extends RbacModel
     /**
      * Fields which can be read from the resource.
      *
-     * @var array
+     * @var array<string>
      */
     protected array $allowed_fields_read = [
         'id',
@@ -126,7 +126,7 @@ class TenantsModel extends RbacModel
      *
      * When empty, all readable fields will be used.
      *
-     * @var array
+     * @var array<string>
      */
     protected array $search_fields = [
         'id',
@@ -172,8 +172,8 @@ class TenantsModel extends RbacModel
      * - Create UUID
      * - Remove meta keys with null value
      *
-     * @param array $fields
-     * @return array
+     * @param array<string, mixed> $fields
+     * @return array<string, mixed>
      * @throws InvalidFieldException
      */
     protected function onCreating(array $fields): array
@@ -234,8 +234,8 @@ class TenantsModel extends RbacModel
     /**
      * Filter fields after a resource is read.
      *
-     * @param array $fields
-     * @return array
+     * @param array<mixed> $fields
+     * @return array<mixed>
      * @throws UnexpectedException
      */
     protected function onRead(array $fields): array
@@ -253,8 +253,8 @@ class TenantsModel extends RbacModel
      * - Merge meta if exists
      *
      * @param OrmResource $existing
-     * @param array $fields (Fields to update)
-     * @return array
+     * @param array<string, mixed> $fields (Fields to update)
+     * @return array<string, mixed>
      * @throws InvalidFieldException
      * @throws UnexpectedException
      */
@@ -271,11 +271,14 @@ class TenantsModel extends RbacModel
                 throw new UnexpectedException('Unable to update tenant: Error validating tenant owner');
             }
 
-            if (!$tenantUsersModel->userInTenant($existing->getPrimaryKey(), $fields['owner'])) {
+            /** @var string $tenant_id */
+            $tenant_id = $existing->getPrimaryKey();
+            /** @var string $owner */
+            $owner = $fields['owner'];
+
+            if (!$tenantUsersModel->userInTenant($tenant_id, $owner)) {
                 throw new InvalidFieldException('Unable to update tenant: Owner must exist as a tenant user');
             }
-
-            $this->ormService->events->doEvent('rbac.tenant.owner.updated', $existing->getPrimaryKey(), $existing->get('owner'), $fields['owner']);
 
         }
 
@@ -292,12 +295,18 @@ class TenantsModel extends RbacModel
      *
      * @param OrmResource $resource (Newly updated resource)
      * @param OrmResource $previous (Previously existing resource)
-     * @param array $fields (Updated fields)
+     * @param array<string, mixed> $fields (Updated fields)
      * @return void
      */
     protected function onUpdated(OrmResource $resource, OrmResource $previous, array $fields): void
     {
+
         $this->ormService->events->doEvent('rbac.tenant.updated', $resource, $previous, $fields);
+
+        if ($resource->get('owner') !== $previous->get('owner')) {
+            $this->ormService->events->doEvent('rbac.tenant.owner.updated', $resource->getPrimaryKey(), $previous->get('owner'), $resource->get('owner'));
+        }
+
     }
 
     /**
@@ -305,8 +314,8 @@ class TenantsModel extends RbacModel
      *
      * - Transform fields
      *
-     * @param array $fields
-     * @return array
+     * @param array<string, mixed> $fields
+     * @return array<string, mixed>
      * @throws UnexpectedException
      */
     protected function onWriting(array $fields): array
@@ -422,6 +431,7 @@ class TenantsModel extends RbacModel
     public function getOwnerId(string $tenant_id): string
     {
 
+        /** @var string|false $owner */
         $owner = $this->ormService->db->single("SELECT owner FROM $this->table_name WHERE $this->primary_key = :id", [
             'id' => $tenant_id
         ]);

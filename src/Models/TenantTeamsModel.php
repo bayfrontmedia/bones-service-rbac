@@ -1,9 +1,10 @@
-<?php
+<?php /** @noinspection PhpPluralMixedCanBeReplacedWithArrayInspection */
 
 namespace Bayfront\BonesService\Rbac\Models;
 
 use Bayfront\BonesService\Orm\Exceptions\DoesNotExistException;
 use Bayfront\BonesService\Orm\Exceptions\UnexpectedException;
+use Bayfront\BonesService\Orm\Exceptions\InvalidFieldException;
 use Bayfront\BonesService\Orm\OrmResource;
 use Bayfront\BonesService\Rbac\Abstracts\RbacModel;
 use Bayfront\BonesService\Rbac\RbacService;
@@ -53,7 +54,7 @@ class TenantTeamsModel extends RbacModel
      *
      * This associates the column in this model's table with the primary key of the related ResourceModel.
      *
-     * @var array
+     * @var array<string, string>
      */
     protected array $related_fields = [
         'tenant' => TenantsModel::class
@@ -62,7 +63,7 @@ class TenantTeamsModel extends RbacModel
     /**
      * Fields which are required when creating resource.
      *
-     * @var array
+     * @var array<string>
      */
     protected array $required_fields = [
         'tenant',
@@ -75,7 +76,7 @@ class TenantTeamsModel extends RbacModel
      *
      * See: https://github.com/bayfrontmedia/php-validator/blob/master/docs/validator.md
      *
-     * @var array
+     * @var array<string, mixed>
      */
     protected array $allowed_fields_write = [
         'tenant' => 'isString|lengthEquals:36',
@@ -89,7 +90,7 @@ class TenantTeamsModel extends RbacModel
      *
      * Uniqueness of a single field as a string, or across multiple fields as an array.
      *
-     * @var array
+     * @var array<string|array<string>>
      */
     protected array $unique_fields = [
         [
@@ -101,7 +102,7 @@ class TenantTeamsModel extends RbacModel
     /**
      * Fields which can be read from the resource.
      *
-     * @var array
+     * @var array<string>
      */
     protected array $allowed_fields_read = [
         'id',
@@ -118,7 +119,7 @@ class TenantTeamsModel extends RbacModel
      *
      * When empty, all readable fields will be used.
      *
-     * @var array
+     * @var array<string>
      */
     protected array $search_fields = [
         'id',
@@ -162,8 +163,8 @@ class TenantTeamsModel extends RbacModel
      *
      * - Create UUID
      *
-     * @param array $fields
-     * @return array
+     * @param array<string, mixed> $fields
+     * @return array<string, mixed>
      */
     protected function onCreating(array $fields): array
     {
@@ -196,8 +197,8 @@ class TenantTeamsModel extends RbacModel
     /**
      * Filter fields after a resource is read.
      *
-     * @param array $fields
-     * @return array
+     * @param array<mixed> $fields
+     * @return array<mixed>
      */
     protected function onRead(array $fields): array
     {
@@ -207,13 +208,22 @@ class TenantTeamsModel extends RbacModel
     /**
      * Filter fields before updating resource.
      *
+     * - Ensure tenant is not changed
+     *
      * @param OrmResource $existing
-     * @param array $fields (Fields to update)
-     * @return array
+     * @param array<string, mixed> $fields (Fields to update)
+     * @return array<string, mixed>
+     * @throws InvalidFieldException
      */
     protected function onUpdating(OrmResource $existing, array $fields): array
     {
+
+        if (isset($fields['tenant']) && $fields['tenant'] !== $existing->get('tenant')) {
+            throw new InvalidFieldException('Unable to update tenant team: Tenant cannot be changed');
+        }
+
         return $fields;
+
     }
 
     /**
@@ -221,7 +231,7 @@ class TenantTeamsModel extends RbacModel
      *
      * @param OrmResource $resource (Newly updated resource)
      * @param OrmResource $previous (Previously existing resource)
-     * @param array $fields (Updated fields)
+     * @param array<string, mixed> $fields (Updated fields)
      * @return void
      */
     protected function onUpdated(OrmResource $resource, OrmResource $previous, array $fields): void
@@ -232,8 +242,8 @@ class TenantTeamsModel extends RbacModel
     /**
      * Filter fields before writing to resource (creating and updating).
      *
-     * @param array $fields
-     * @return array
+     * @param array<string, mixed> $fields
+     * @return array<string, mixed>
      */
     protected function onWriting(array $fields): array
     {

@@ -4,7 +4,7 @@ The `Bayfront\BonesService\Rbac\Models\TenantTeamsModel` is used to manage tenan
 
 Allowed fields write:
 
-- `tenant`: ([Tenant ID](tenants.md)) Required, string
+- `tenant`: ([Tenant ID](tenants.md)) Required, string, cannot be changed once created
 - `name`: Required, string, max length 255
 - `description`: String, max length 255
 

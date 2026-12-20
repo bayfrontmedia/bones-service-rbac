@@ -35,7 +35,8 @@ Model-specific methods include:
 - [readByType](#readbytype)
 - [createToken](#createtoken)
 - [readToken](#readtoken)
-- [deleteToken](#deletetoken)
+- [deleteTokenById](#deletetokenbyid)
+- [deleteTokensByType](#deletetokensbytype)
 - [deleteAllTokens](#deletealltokens)
 - [deleteAccessTokens](#deleteaccesstokens)
 - [deleteRefreshTokens](#deleterefreshtokens)
@@ -109,11 +110,26 @@ NOTE: This does not perform any validation.
 
 - `Bayfront\BonesService\Orm\Exceptions\UnexpectedException`
 
-## deleteToken
+## deleteTokenById
 
 **Description:**
 
-Quietly delete token for user.
+Quietly delete a single token by its ID (jti).
+
+**Parameters:**
+
+- `$user_id` (string)
+- `$jti` (string)
+
+**Returns:**
+
+- (bool)
+
+## deleteTokensByType
+
+**Description:**
+
+Quietly delete all tokens by a specific type for user.
 
 **Parameters:**
 
@@ -150,7 +166,7 @@ Delete all access tokens.
 
 **Returns:**
 
-- (void)
+- (bool)
 
 ## deleteRefreshTokens
 
@@ -164,7 +180,7 @@ Delete all refresh tokens.
 
 **Returns:**
 
-- (void)
+- (bool)
 
 ## deleteExpiredTokens
 

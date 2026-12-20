@@ -11,6 +11,7 @@ It is returned once when the resource is created. If the value is misplaced, a n
 
 The `expires_at` field cannot be greater than the `user.key.max_mins` [config value](../setup.md#configuration).
 If not defined on creation, the value will be defined using the `user.key.max_mins` value. 
+When `user.key.max_mins` is `0` and `expires_at` is not defined, `expires_at` will be `null` and the key will not expire.
 This field cannot be updated once created.
 
 Allowed fields write:

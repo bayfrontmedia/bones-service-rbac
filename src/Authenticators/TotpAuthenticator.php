@@ -70,8 +70,11 @@ class TotpAuthenticator
 
         $userMetaModel = new UserMetaModel($this->rbacService);
 
+        /** @var string $user_id */
+        $user_id = $user->getId();
+
         try {
-            $totp = $userMetaModel->getTotp($user->getId(), $userMetaModel->totp_meta_key_tfa);
+            $totp = $userMetaModel->getTotp($user_id, $userMetaModel->totp_meta_key_tfa);
         } catch (DoesNotExistException) {
             throw new TotpDoesNotExistException('Unable to authenticate user: TOTP does not exist');
         }
@@ -82,7 +85,7 @@ class TotpAuthenticator
 
         // Delete TOTP
 
-        $userMetaModel->deleteTotp($user->getId(), $userMetaModel->totp_meta_key_tfa);
+        $userMetaModel->deleteTotp($user_id, $userMetaModel->totp_meta_key_tfa);
 
         return $user;
 

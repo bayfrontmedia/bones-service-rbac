@@ -18,6 +18,7 @@ Methods include:
 - [isEnabled](#isenabled)
 - [isVerified](#isverified)
 - [getTenantInvitations](#gettenantinvitations)
+- [hasTenantInvitation](#hastenantinvitation)
 - [getTenants](#gettenants)
 - [inTenant](#intenant)
 - [inEnabledTenant](#inenabledtenant)
@@ -197,6 +198,10 @@ Get all user tenant invitations.
 
 - (array)
 
+**Throws:**
+
+- `Bayfront\BonesService\Orm\Exceptions\UnexpectedException`
+
 ## hasTenantInvitation
 
 **Description:**
@@ -210,6 +215,10 @@ Does user have invitation ID?
 **Returns:**
 
 - (bool)
+
+**Throws:**
+
+- `Bayfront\BonesService\Orm\Exceptions\UnexpectedException`
 
 ## getTenants
 
@@ -342,6 +351,7 @@ Get tenant user ID for tenant, or `NULL` if not existing.
 **Description:**
 
 Get user roles for tenant.
+Only roles which belong to the tenant are returned.
 
 **Parameters:**
 
@@ -417,6 +427,7 @@ Does user have role?
 **Description:**
 
 Get user teams for tenant.
+Only teams which belong to the tenant are returned.
 
 **Parameters:**
 

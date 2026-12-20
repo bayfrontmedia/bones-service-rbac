@@ -1,4 +1,4 @@
-<?php
+<?php /** @noinspection PhpPluralMixedCanBeReplacedWithArrayInspection */
 
 namespace Bayfront\BonesService\Rbac;
 
@@ -26,6 +26,7 @@ class User
 
     public RbacService $rbacService;
     public OrmResource $ormResource;
+    /** @var array<mixed> */
     private array $user;
 
     /**
@@ -68,7 +69,7 @@ class User
     /**
      * Get entire user array.
      *
-     * @return array
+     * @return array<mixed>
      */
     public function read(): array
     {
@@ -104,7 +105,9 @@ class User
      */
     public function getEmail(): string
     {
-        return Arr::get($this->user, 'email', '');
+        /** @var string $email */
+        $email = Arr::get($this->user, 'email', '');
+        return $email;
     }
 
     /**
@@ -116,7 +119,13 @@ class User
      */
     public function getMeta(string $key, mixed $default = null): mixed
     {
-        return Arr::get(Arr::get($this->user, 'meta', []), $key, $default);
+        $meta = Arr::get($this->user, 'meta', []);
+
+        if (!is_array($meta)) { // Meta may be NULL
+            return $default;
+        }
+
+        return Arr::get($meta, $key, $default);
     }
 
     /**
@@ -126,7 +135,7 @@ class User
      */
     public function isAdmin(): bool
     {
-        return Arr::get($this->user, 'admin', false);
+        return (bool)Arr::get($this->user, 'admin', false);
     }
 
     /**
@@ -136,7 +145,7 @@ class User
      */
     public function isEnabled(): bool
     {
-        return Arr::get($this->user, 'enabled', false);
+        return (bool)Arr::get($this->user, 'enabled', false);
     }
 
     /***
@@ -155,6 +164,7 @@ class User
      * |--------------------------------------------------------------------------
      */
 
+    /** @var array<array<mixed>>|null */
     private ?array $invitations = null;
 
     /**
@@ -191,7 +201,7 @@ class User
     /**
      * Get all user tenant invitations.
      *
-     * @return array
+     * @return array<array<mixed>>
      * @throws UnexpectedException
      */
     public function getTenantInvitations(): array
@@ -203,7 +213,7 @@ class User
             throw new UnexpectedException('Unable to retrieve user tenant invitations');
         }
 
-        return $this->invitations;
+        return $this->invitations ?? [];
 
     }
 
@@ -225,9 +235,11 @@ class User
      * |--------------------------------------------------------------------------
      */
 
+    /** @var array<array<mixed>>|null */
     private ?array $tenants = null;
 
-    private array $tenant_users = []; // Key = tenant, value = tenant user ID
+    /** @var array<array{tenant: string, tenant_user: string}> */
+    private array $tenant_users = [];
 
     /**
      * @return void
@@ -257,13 +269,16 @@ class User
             ]
         ]), true);
 
+        /** @var array<array{id: string, tenant: array{id: string}}> $user_tenants */
         $user_tenants = $tenants->list();
 
-        $this->tenants = Arr::pluck($user_tenants, 'tenant');
+        /** @var array<array<mixed>> $tenant_list */
+        $tenant_list = Arr::pluck($user_tenants, 'tenant');
+        $this->tenants = $tenant_list;
 
         foreach ($user_tenants as $ut) {
             $this->tenant_users[] = [
-                'tenant' => Arr::get($ut, 'tenant.id', ''),
+                'tenant' => $ut['tenant']['id'],
                 'tenant_user' => $ut['id']
             ];
         }
@@ -273,7 +288,7 @@ class User
     /**
      * Get all tenants user belongs to.
      *
-     * @return array
+     * @return array<array<mixed>>
      * @throws UnexpectedException
      */
     public function getTenants(): array
@@ -285,7 +300,7 @@ class User
             throw new UnexpectedException('Unable to retrieve user tenants');
         }
 
-        return $this->tenants;
+        return $this->tenants ?? [];
     }
 
     /**
@@ -327,7 +342,7 @@ class User
     /**
      * Get all tenants owned by user.
      *
-     * @return array
+     * @return array<array<mixed>>
      * @throws UnexpectedException
      */
     public function getOwnedTenants(): array
@@ -362,7 +377,7 @@ class User
     /**
      * Get tenant user ID's.
      *
-     * @return array
+     * @return array<array{tenant: string, tenant_user: string}>
      * @throws UnexpectedException
      */
     public function getTenantUserIds(): array
@@ -389,8 +404,8 @@ class User
 
         foreach ($this->getTenantUserIds() as $tu) {
 
-            if (Arr::get($tu, 'tenant') == $tenant_id) {
-                return Arr::get($tu, 'tenant_user');
+            if ($tu['tenant'] == $tenant_id) {
+                return $tu['tenant_user'];
             }
         }
 
@@ -404,6 +419,7 @@ class User
      * |--------------------------------------------------------------------------
      */
 
+    /** @var array<string, array<array<mixed>>> */
     private array $roles = [];
 
     /**
@@ -441,15 +457,22 @@ class User
             ]
         ]), true);
 
-        $this->roles[$tenant_id] = Arr::pluck($roles->list(), 'role');
+        /** @var array<array<mixed>> $role_list */
+        $role_list = Arr::pluck($roles->list(), 'role');
+
+        // Only include roles which belong to the tenant
+        $this->roles[$tenant_id] = array_values(array_filter($role_list, function (array $role) use ($tenant_id): bool {
+            return Arr::get($role, 'tenant') === $tenant_id;
+        }));
 
     }
 
     /**
      * Get user roles for tenant.
+     * Only roles which belong to the tenant are returned.
      *
      * @param string $tenant_id
-     * @return array
+     * @return array<array<mixed>>
      * @throws UnexpectedException
      */
     public function getRoles(string $tenant_id): array
@@ -461,14 +484,14 @@ class User
             throw new UnexpectedException('Unable to retrieve user roles');
         }
 
-        return Arr::get($this->roles, $tenant_id, []);
+        return $this->roles[$tenant_id] ?? [];
     }
 
     /**
      * Does user have all roles for tenant?
      *
      * @param string $tenant_id
-     * @param array $role_ids (Array of role ID's)
+     * @param array<string> $role_ids (Array of role ID's)
      * @return bool
      * @throws UnexpectedException
      */
@@ -481,7 +504,7 @@ class User
      * Does user have any roles for tenant?
      *
      * @param string $tenant_id
-     * @param array $role_ids (Array of role ID's)
+     * @param array<string> $role_ids (Array of role ID's)
      * @return bool
      * @throws UnexpectedException
      */
@@ -509,6 +532,7 @@ class User
      * |--------------------------------------------------------------------------
      */
 
+    /** @var array<string, array<array<mixed>>> */
     private array $teams = [];
 
     /**
@@ -546,15 +570,22 @@ class User
             ]
         ]), true);
 
-        $this->teams[$tenant_id] = Arr::pluck($teams->list(), 'team');
+        /** @var array<array<mixed>> $team_list */
+        $team_list = Arr::pluck($teams->list(), 'team');
+
+        // Only include teams which belong to the tenant
+        $this->teams[$tenant_id] = array_values(array_filter($team_list, function (array $team) use ($tenant_id): bool {
+            return Arr::get($team, 'tenant') === $tenant_id;
+        }));
 
     }
 
     /**
      * Get user teams for tenant.
+     * Only teams which belong to the tenant are returned.
      *
      * @param string $tenant_id
-     * @return array
+     * @return array<array<mixed>>
      * @throws UnexpectedException
      */
     public function getTeams(string $tenant_id): array
@@ -566,14 +597,14 @@ class User
             throw new UnexpectedException('Unable to retrieve user teams');
         }
 
-        return Arr::get($this->teams, $tenant_id, []);
+        return $this->teams[$tenant_id] ?? [];
     }
 
     /**
      * Is user in all teams for tenant?
      *
      * @param string $tenant_id
-     * @param array $team_ids (Array of team ID's)
+     * @param array<string> $team_ids (Array of team ID's)
      * @return bool
      * @throws UnexpectedException
      */
@@ -586,7 +617,7 @@ class User
      * Is user in any teams for tenant?
      *
      * @param string $tenant_id
-     * @param array $team_ids (Array of team ID's)
+     * @param array<string> $team_ids (Array of team ID's)
      * @return bool
      * @throws UnexpectedException
      */
@@ -614,6 +645,7 @@ class User
      * |--------------------------------------------------------------------------
      */
 
+    /** @var array<string, array<array<mixed>>> */
     private array $permissions = [];
 
     /**
@@ -703,9 +735,19 @@ class User
                 ]
             ]), true);
 
-            $this->permissions[$tenant_id] = Arr::pluck($permissions->list(), 'permission');
+            /** @var array<array<mixed>> $permission_list */
+            $permission_list = Arr::pluck($permissions->list(), 'permission');
+            $this->permissions[$tenant_id] = $permission_list;
 
         } else {
+
+            /** @var array<string> $role_ids */
+            $role_ids = Arr::pluck($this->getRoles($tenant_id), 'id');
+
+            if (empty($role_ids)) { // No roles, so no permissions to query
+                $this->permissions[$tenant_id] = [];
+                return;
+            }
 
             $tenantRolePermissionsModel = new TenantRolePermissionsModel($this->rbacService);
 
@@ -716,13 +758,20 @@ class User
                 'filter' => [
                     [
                         'role' => [
-                            'in' => implode(',', Arr::pluck($this->getRoles($tenant_id), 'id'))
+                            'in' => implode(',', $role_ids)
                         ]
                     ]
                 ]
             ]), true);
 
-            $this->permissions[$tenant_id] = Arr::pluck($permissions->list(), 'tenant_permission.permission');
+            // Only include tenant permissions which belong to the tenant
+            $tenant_permissions = array_filter($permissions->list(), function (array $role_permission) use ($tenant_id): bool {
+                return Arr::get($role_permission, 'tenant_permission.tenant') === $tenant_id;
+            });
+
+            /** @var array<array<mixed>> $permission_list */
+            $permission_list = Arr::pluck($tenant_permissions, 'tenant_permission.permission');
+            $this->permissions[$tenant_id] = $permission_list;
 
         }
 
@@ -735,7 +784,7 @@ class User
      * If user or tenant is disabled, user will inherit no permissions.
      *
      * @param string $tenant_id
-     * @return array
+     * @return array<array<mixed>>
      * @throws UnexpectedException
      */
     public function getPermissions(string $tenant_id): array
@@ -747,14 +796,14 @@ class User
             throw new UnexpectedException('Unable to retrieve user permissions');
         }
 
-        return Arr::get($this->permissions, $tenant_id, []);
+        return $this->permissions[$tenant_id] ?? [];
     }
 
     /**
      * Does user have all permissions for tenant?
      *
      * @param string $tenant_id
-     * @param array $permission_ids (Array of permission ID's)
+     * @param array<string> $permission_ids (Array of permission ID's)
      * @return bool
      * @throws UnexpectedException
      */
@@ -767,7 +816,7 @@ class User
      * Does user have any permissions for tenant?
      *
      * @param string $tenant_id
-     * @param array $permission_ids (Array of permission ID's)
+     * @param array<string> $permission_ids (Array of permission ID's)
      * @return bool
      * @throws UnexpectedException
      */
@@ -780,7 +829,7 @@ class User
      * Does user have all permission names for tenant?
      *
      * @param string $tenant_id
-     * @param array $permission_names (Case-sensitive permission names)
+     * @param array<string> $permission_names (Case-sensitive permission names)
      * @return bool
      * @throws UnexpectedException
      */
@@ -793,7 +842,7 @@ class User
      * Does user have any permission names for tenant?
      *
      * @param string $tenant_id
-     * @param array $permission_names (Case-sensitive permission names)
+     * @param array<string> $permission_names (Case-sensitive permission names)
      * @return bool
      * @throws UnexpectedException
      */
@@ -808,6 +857,7 @@ class User
      * |--------------------------------------------------------------------------
      */
 
+    /** @var array<string, string|null> */
     private array $user_meta = [];
 
     /**
@@ -819,15 +869,19 @@ class User
     private function defineUserMeta(string $meta_key): void
     {
 
-        if (isset($this->user_meta[$meta_key])) {
+        if (array_key_exists($meta_key, $this->user_meta)) { // May be NULL
             return;
         }
 
         $userMetaModel = new UserMetaModel($this->rbacService);
 
         try {
-            $meta = $userMetaModel->findByKey($this->getId(), $meta_key);
-            $this->user_meta[$meta_key] = $meta->get('meta_value');
+            /** @var string $user_id */
+            $user_id = $this->getId();
+            $meta = $userMetaModel->findByKey($user_id, $meta_key);
+            /** @var string|null $meta_value */
+            $meta_value = $meta->get('meta_value');
+            $this->user_meta[$meta_key] = $meta_value;
         } catch (DoesNotExistException) {
             $this->user_meta[$meta_key] = null;
         }
@@ -860,6 +914,7 @@ class User
      * |--------------------------------------------------------------------------
      */
 
+    /** @var array<string, array<string, string|null>> */
     private array $tenant_user_meta = [];
 
     /**
@@ -871,7 +926,7 @@ class User
     private function defineTenantUserMeta(string $tenant_id, string $meta_key): void
     {
 
-        if (isset($this->tenant_user_meta[$tenant_id][$meta_key])) {
+        if (isset($this->tenant_user_meta[$tenant_id]) && array_key_exists($meta_key, $this->tenant_user_meta[$tenant_id])) { // May be NULL
             return;
         }
 
@@ -886,7 +941,9 @@ class User
 
         try {
             $meta = $tenantUserMetaModel->findByKey($tenant_user_id, $meta_key);
-            $this->tenant_user_meta[$tenant_id][$meta_key] = $meta->get('meta_value');
+            /** @var string|null $meta_value */
+            $meta_value = $meta->get('meta_value');
+            $this->tenant_user_meta[$tenant_id][$meta_key] = $meta_value;
         } catch (DoesNotExistException) {
             $this->tenant_user_meta[$tenant_id][$meta_key] = null;
         }

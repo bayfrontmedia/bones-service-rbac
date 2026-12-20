@@ -25,6 +25,7 @@ class RbacServiceEvents extends EventSubscriber implements EventSubscriberInterf
 
     /**
      * @inheritDoc
+     * @return array<EventSubscription>
      */
     public function getSubscriptions(): array
     {

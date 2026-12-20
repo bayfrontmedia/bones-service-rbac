@@ -102,6 +102,7 @@ Update `verified_at` field to `null.
 **Description:**
 
 Delete all unverified users created and never updated.
+Users who own a tenant are skipped, as tenant owners cannot be deleted.
 
 NOTE: When $new_users_only is false, existing users who update their email address but have not yet
 verified it will be removed.

@@ -2,6 +2,8 @@
 
 The `Bayfront\BonesService\Rbac\Models\TenantRolePermissionsModel` is used to assign tenant permissions to tenant roles.
 
+The `role` and `tenant_permission` must belong to the same tenant when created or updated.
+
 Allowed fields write:
 
 - `role`: ([Tenant role ID](tenantroles.md)) Required, string

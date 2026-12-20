@@ -1,4 +1,4 @@
-<?php
+<?php /** @noinspection PhpPluralMixedCanBeReplacedWithArrayInspection */
 
 namespace Bayfront\BonesService\Rbac;
 
@@ -17,6 +17,7 @@ class Tenant
 
     public RbacService $rbacService;
     public OrmResource $ormResource;
+    /** @var array<mixed> */
     private array $tenant;
 
     /**
@@ -59,7 +60,7 @@ class Tenant
     /**
      * Get entire tenant array.
      *
-     * @return array
+     * @return array<mixed>
      */
     public function read(): array
     {
@@ -95,7 +96,9 @@ class Tenant
      */
     public function getOwner(): string
     {
-        return Arr::get($this->tenant, 'owner', '');
+        /** @var string $owner */
+        $owner = Arr::get($this->tenant, 'owner', '');
+        return $owner;
     }
 
     /**
@@ -105,7 +108,9 @@ class Tenant
      */
     public function getDomain(): string
     {
-        return Arr::get($this->tenant, 'domain', '');
+        /** @var string $domain */
+        $domain = Arr::get($this->tenant, 'domain', '');
+        return $domain;
     }
 
     /**
@@ -115,7 +120,9 @@ class Tenant
      */
     public function getName(): string
     {
-        return Arr::get($this->tenant, 'name', '');
+        /** @var string $name */
+        $name = Arr::get($this->tenant, 'name', '');
+        return $name;
     }
 
     /**
@@ -127,7 +134,13 @@ class Tenant
      */
     public function getMeta(string $key, mixed $default = null): mixed
     {
-        return Arr::get(Arr::get($this->tenant, 'meta', []), $key, $default);
+        $meta = Arr::get($this->tenant, 'meta', []);
+
+        if (!is_array($meta)) { // Meta may be NULL
+            return $default;
+        }
+
+        return Arr::get($meta, $key, $default);
     }
 
     /**
@@ -137,7 +150,7 @@ class Tenant
      */
     public function isEnabled(): bool
     {
-        return Arr::get($this->tenant, 'enabled', false);
+        return (bool)Arr::get($this->tenant, 'enabled', false);
     }
 
     /*
@@ -146,6 +159,7 @@ class Tenant
      * |--------------------------------------------------------------------------
      */
 
+    /** @var array<string, string|null> */
     private array $tenant_meta = [];
 
     /**
@@ -157,15 +171,19 @@ class Tenant
     private function defineTenantMeta(string $meta_key): void
     {
 
-        if (isset($this->tenant_meta[$meta_key])) {
+        if (array_key_exists($meta_key, $this->tenant_meta)) { // May be NULL
             return;
         }
 
         $tenantMetaModel = new TenantMetaModel($this->rbacService);
 
         try {
-            $meta = $tenantMetaModel->findByKey($this->getId(), $meta_key);
-            $this->tenant_meta[$meta_key] = $meta->get('meta_value');
+            /** @var string $tenant_id */
+            $tenant_id = $this->getId();
+            $meta = $tenantMetaModel->findByKey($tenant_id, $meta_key);
+            /** @var string|null $meta_value */
+            $meta_value = $meta->get('meta_value');
+            $this->tenant_meta[$meta_key] = $meta_value;
         } catch (DoesNotExistException) {
             $this->tenant_meta[$meta_key] = null;
         }

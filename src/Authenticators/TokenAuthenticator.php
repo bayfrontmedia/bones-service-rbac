@@ -32,7 +32,9 @@ class TokenAuthenticator
         $this->rbacService = $rbacService;
         $this->userTokensModel = new UserTokensModel($rbacService);
         $this->usersModel = new UsersModel($rbacService);
-        $this->jwt = new Jwt(App::getConfig('app.key'));
+        /** @var string $app_key */
+        $app_key = App::getConfig('app.key');
+        $this->jwt = new Jwt($app_key);
     }
 
     public const TOKEN_TYPE_ACCESS = 'access';
@@ -78,13 +80,19 @@ class TokenAuthenticator
 
         $user_id = Arr::get($decoded, 'payload.sub', '');
 
-        if ($user_id === '') {
+        if (!is_string($user_id) || $user_id === '') {
             throw new InvalidTokenException('Unable to authenticate token: Missing SUB claim');
         }
 
         $jti = Arr::get($decoded, 'payload.jti', '');
 
-        if ($jti === '') {
+        /*
+         * Access tokens only have a jti when tokens are revocable.
+         * Refresh tokens always have a jti.
+         */
+
+        if (!is_string($jti)
+            || ($jti === '' && ($type == $this->userTokensModel::TOKEN_TYPE_REFRESH || $this->rbacService->getConfig('user.token.revocable') === true))) {
             throw new InvalidTokenException('Unable to authenticate token: Missing JTI claim');
         }
 
@@ -120,11 +128,18 @@ class TokenAuthenticator
          * App configuration may have changed since the JWT was created
          */
 
+        /** @var int $iat */
+        $iat = Arr::get($decoded, 'payload.iat', 0);
+
         if ($type == $this->userTokensModel::TOKEN_TYPE_REFRESH) {
-            $exp = Arr::get($decoded, 'payload.iat', 0) + ($this->rbacService->getConfig('user.token.refresh_duration', 10080) * 60);
+            /** @var int $duration */
+            $duration = $this->rbacService->getConfig('user.token.refresh_duration', 10080);
         } else {
-            $exp = Arr::get($decoded, 'payload.iat', 0) + ($this->rbacService->getConfig('user.token.access_duration', 5) * 60);
+            /** @var int $duration */
+            $duration = $this->rbacService->getConfig('user.token.access_duration', 5);
         }
+
+        $exp = $iat + ($duration * 60);
 
         if ($exp < time()) {
 

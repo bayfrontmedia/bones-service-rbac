@@ -1,4 +1,4 @@
-<?php
+<?php /** @noinspection PhpPluralMixedCanBeReplacedWithArrayInspection */
 
 namespace Bayfront\BonesService\Rbac\Models;
 
@@ -59,7 +59,7 @@ class TenantInvitationsModel extends RbacModel
      *
      * This associates the column in this model's table with the primary key of the related ResourceModel.
      *
-     * @var array
+     * @var array<string, string>
      */
     protected array $related_fields = [
         'tenant' => TenantsModel::class,
@@ -69,7 +69,7 @@ class TenantInvitationsModel extends RbacModel
     /**
      * Fields which are required when creating resource.
      *
-     * @var array
+     * @var array<string>
      */
     protected array $required_fields = [
         'email',
@@ -83,7 +83,7 @@ class TenantInvitationsModel extends RbacModel
      *
      * See: https://github.com/bayfrontmedia/php-validator/blob/master/docs/validator.md
      *
-     * @var array
+     * @var array<string, mixed>
      */
     protected array $allowed_fields_write = [
         'email' => 'email|maxLength:255',
@@ -97,7 +97,7 @@ class TenantInvitationsModel extends RbacModel
      *
      * Uniqueness of a single field as a string, or across multiple fields as an array.
      *
-     * @var array
+     * @var array<string|array<string>>
      */
     protected array $unique_fields = [
         [
@@ -109,7 +109,7 @@ class TenantInvitationsModel extends RbacModel
     /**
      * Fields which can be read from the resource.
      *
-     * @var array
+     * @var array<string>
      */
     protected array $allowed_fields_read = [
         'id',
@@ -127,7 +127,7 @@ class TenantInvitationsModel extends RbacModel
      *
      * When empty, all readable fields will be used.
      *
-     * @var array
+     * @var array<string>
      */
     protected array $search_fields = [
         'id',
@@ -169,16 +169,30 @@ class TenantInvitationsModel extends RbacModel
     /**
      * Filter fields before creating resource.
      *
+     * - Ensure role belongs to tenant
      * - Create UUID
-     * - Define expires_at
+     * - Define expires_at (NULL when invitation_duration is 0)
      *
-     * @param array $fields
-     * @return array
+     * @param array<string, mixed> $fields
+     * @return array<string, mixed>
+     * @throws InvalidFieldException
      */
     protected function onCreating(array $fields): array
     {
+
+        if (!$this->roleInTenant($fields['tenant'], $fields['role'])) {
+            throw new InvalidFieldException('Unable to create tenant invitation: Role does not exist in tenant');
+        }
+
         $fields['id'] = $this->createUuid();
-        $fields['expires_at'] = Time::getDateTime(time() + ($this->rbacService->getConfig('invitation_duration', 0) * 60));
+
+        /** @var int $duration */
+        $duration = $this->rbacService->getConfig('invitation_duration', 0);
+
+        if ($duration > 0) { // Otherwise, unlimited (NULL)
+            $fields['expires_at'] = Time::getDateTime(time() + ($duration * 60));
+        }
+
         return $fields;
     }
 
@@ -207,8 +221,8 @@ class TenantInvitationsModel extends RbacModel
     /**
      * Filter fields after a resource is read.
      *
-     * @param array $fields
-     * @return array
+     * @param array<mixed> $fields
+     * @return array<mixed>
      */
     protected function onRead(array $fields): array
     {
@@ -218,12 +232,24 @@ class TenantInvitationsModel extends RbacModel
     /**
      * Filter fields before updating resource.
      *
+     * - Ensure role belongs to tenant
+     *
      * @param OrmResource $existing
-     * @param array $fields (Fields to update)
-     * @return array
+     * @param array<string, mixed> $fields (Fields to update)
+     * @return array<string, mixed>
+     * @throws InvalidFieldException
      */
     protected function onUpdating(OrmResource $existing, array $fields): array
     {
+
+        if (isset($fields['tenant']) || isset($fields['role'])) {
+
+            if (!$this->roleInTenant($fields['tenant'] ?? $existing->get('tenant', ''), $fields['role'] ?? $existing->get('role', ''))) {
+                throw new InvalidFieldException('Unable to update tenant invitation: Role does not exist in tenant');
+            }
+
+        }
+
         return $fields;
     }
 
@@ -232,7 +258,7 @@ class TenantInvitationsModel extends RbacModel
      *
      * @param OrmResource $resource (Newly updated resource)
      * @param OrmResource $previous (Previously existing resource)
-     * @param array $fields (Updated fields)
+     * @param array<string, mixed> $fields (Updated fields)
      * @return void
      */
     protected function onUpdated(OrmResource $resource, OrmResource $previous, array $fields): void
@@ -243,8 +269,8 @@ class TenantInvitationsModel extends RbacModel
     /**
      * Filter fields before writing to resource (creating and updating).
      *
-     * @param array $fields
-     * @return array
+     * @param array<string, mixed> $fields
+     * @return array<string, mixed>
      */
     protected function onWriting(array $fields): array
     {
@@ -333,6 +359,27 @@ class TenantInvitationsModel extends RbacModel
      */
 
     /**
+     * Does role belong to tenant?
+     *
+     * @param mixed $tenant_id
+     * @param mixed $role_id
+     * @return bool
+     */
+    private function roleInTenant(mixed $tenant_id, mixed $role_id): bool
+    {
+
+        if (!is_string($tenant_id) || !is_string($role_id)) {
+            return false;
+        }
+
+        return $this->ormService->db->exists($this->rbacService->getTableName($this->rbacService::TABLE_TENANT_ROLES), [
+            'id' => $role_id,
+            'tenant' => $tenant_id
+        ]);
+
+    }
+
+    /**
      * Find tenant invitation by email and tenant ID.
      *
      * @param string $email
@@ -360,7 +407,7 @@ class TenantInvitationsModel extends RbacModel
     /**
      * Accept invitation.
      *
-     * @param array $invitation (Keys: id, email, tenant, role, expires_at)
+     * @param array{id: string, email: string, tenant: string, role: string, expires_at: string|null} $invitation
      * @return void
      * @throws DoesNotExistException
      * @throws InvalidFieldException
@@ -371,7 +418,7 @@ class TenantInvitationsModel extends RbacModel
 
         // Delete if expired
 
-        if (Time::inPast($invitation['expires_at'])) {
+        if (is_string($invitation['expires_at']) && Time::inPast($invitation['expires_at'])) { // NULL never expires
 
             $this->delete($invitation['id']);
             throw new DoesNotExistException('Unable to verify tenant invitation: Invitation is expired');
@@ -384,6 +431,9 @@ class TenantInvitationsModel extends RbacModel
 
         $user = $usersModel->findByEmail($invitation['email']);
 
+        /** @var string $user_id */
+        $user_id = $user->getPrimaryKey();
+
         // Add user to tenant
 
         $tenantUsersModel = new TenantUsersModel($this->rbacService);
@@ -392,12 +442,12 @@ class TenantInvitationsModel extends RbacModel
 
             $tu = $tenantUsersModel->create([
                 'tenant' => $invitation['tenant'],
-                'user' => $user->getPrimaryKey()
+                'user' => $user_id
             ]);
 
         } catch (AlreadyExistsException) { // User has already been added to tenant
 
-            $tu = $tenantUsersModel->findByUserId($invitation['tenant'], $user->getPrimaryKey());
+            $tu = $tenantUsersModel->findByUserId($invitation['tenant'], $user_id);
 
         }
 
@@ -441,6 +491,7 @@ class TenantInvitationsModel extends RbacModel
 
         // Get invitation
 
+        /** @var array{id: string, email: string, tenant: string, role: string, expires_at: string|null}|false $invitation */
         $invitation = $this->ormService->db->row("SELECT id, email, tenant, role, expires_at FROM $this->table_name WHERE id = :id", [
             'id' => $invitation_id
         ]);
@@ -471,6 +522,7 @@ class TenantInvitationsModel extends RbacModel
 
         // Get invitation
 
+        /** @var array{id: string, email: string, tenant: string, role: string, expires_at: string|null}|false $invitation */
         $invitation = $this->ormService->db->row("SELECT id, email, tenant, role, expires_at FROM $this->table_name WHERE email = :email AND tenant = :tenant", [
             'email' => $email,
             'tenant' => $tenant_id
