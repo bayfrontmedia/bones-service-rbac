@@ -60,25 +60,63 @@ class UpdateRbacServiceSchema_v1_6 implements MigrationInterface
     }
 
     /**
+     * Does index exist on table?
+     *
+     * @param string $table
+     * @param string $index
+     * @return bool
+     */
+    private function indexExists(string $table, string $index): bool
+    {
+        return $this->db->single("SELECT 1 FROM information_schema.statistics WHERE table_schema = DATABASE() AND table_name = :table AND index_name = :index LIMIT 1", [
+                'table' => $table,
+                'index' => $index
+            ]) !== false;
+    }
+
+    /**
      * @inheritDoc
      */
     public function up(): void
     {
 
+        /*
+         * InnoDB silently drops the index it created for a foreign key once another index is able to enforce it.
+         * This means "fk_ti_tenant__t_id" and "fk_ut_user__u_id" may not exist after the v1.5 migration.
+         *
+         * Existing indexes are checked so this migration can also be run again if it previously failed.
+         */
+
         // Add new indexes
 
-        $this->db->query("ALTER TABLE $this->table_user_tokens ADD INDEX `idx_ut_expires` (`expires`), ALGORITHM=INPLACE, LOCK=NONE");
+        if (!$this->indexExists($this->table_user_tokens, 'idx_ut_expires')) {
+            $this->db->query("ALTER TABLE $this->table_user_tokens ADD INDEX `idx_ut_expires` (`expires`), ALGORITHM=INPLACE, LOCK=NONE");
+        }
 
         // Drop redundant indexes
 
-        $this->db->query("ALTER TABLE $this->table_tenant_invitations DROP INDEX `ti_tenant`, ALGORITHM=INPLACE, LOCK=NONE");
-        $this->db->query("ALTER TABLE $this->table_user_tokens DROP INDEX `fk_ut_user__u_id`, ALGORITHM=INPLACE, LOCK=NONE");
+        $ti_tenant_index = 'ti_tenant';
+
+        if ($this->indexExists($this->table_tenant_invitations, 'fk_ti_tenant__t_id')) {
+
+            $ti_tenant_index = 'fk_ti_tenant__t_id';
+
+            if ($this->indexExists($this->table_tenant_invitations, 'ti_tenant')) {
+                $this->db->query("ALTER TABLE $this->table_tenant_invitations DROP INDEX `ti_tenant`, ALGORITHM=INPLACE, LOCK=NONE");
+            }
+
+        }
+
+        if ($this->indexExists($this->table_user_tokens, 'fk_ut_user__u_id')) {
+            $this->db->query("ALTER TABLE $this->table_user_tokens DROP INDEX `fk_ut_user__u_id`, ALGORITHM=INPLACE, LOCK=NONE");
+        }
+
         $this->db->query("ALTER TABLE $this->table_user_tokens DROP INDEX `ut_type`, ALGORITHM=INPLACE, LOCK=NONE");
 
         // Rename remaining indexes (metadata-only)
 
         $this->db->query("ALTER TABLE $this->table_permissions RENAME INDEX `name` TO `uq_p_name`");
-        $this->db->query("ALTER TABLE $this->table_tenant_invitations RENAME INDEX `fk_ti_tenant__t_id` TO `idx_ti_tenant`, RENAME INDEX `fk_ti_role__tr_id` TO `idx_ti_role`");
+        $this->db->query("ALTER TABLE $this->table_tenant_invitations RENAME INDEX `$ti_tenant_index` TO `idx_ti_tenant`, RENAME INDEX `fk_ti_role__tr_id` TO `idx_ti_role`");
         $this->db->query("ALTER TABLE $this->table_tenant_meta RENAME INDEX `tenant` TO `uq_tm_tenant__meta_key`");
         $this->db->query("ALTER TABLE $this->table_tenant_permissions RENAME INDEX `tenant` TO `uq_tp_tenant__permission`, RENAME INDEX `fk_tp_permission__p_id` TO `idx_tp_permission`");
         $this->db->query("ALTER TABLE $this->table_tenant_role_permissions RENAME INDEX `role` TO `uq_trp_role__tenant_permission`, RENAME INDEX `fk_trp_tenant_permission__tp_id` TO `idx_trp_tenant_permission`");
