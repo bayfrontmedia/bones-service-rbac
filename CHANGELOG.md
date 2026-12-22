@@ -14,6 +14,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `Fixed` for any bug fixes.
 - `Security` in case of vulnerabilities
 
+## [1.7.1] - 2026.12.22
+
+### Fixed
+
+- Fixed bug in the v1.6 database migration where indexes required by, or already removed with, a foreign key could not be
+dropped or renamed on MySQL. The migration can be run again on databases where it previously failed.
+
 ## [1.7.0] - 2026.12.19
 
 ### Added
