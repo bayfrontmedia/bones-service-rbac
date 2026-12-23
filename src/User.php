@@ -766,7 +766,7 @@ class User
 
             // Only include tenant permissions which belong to the tenant
             $tenant_permissions = array_filter($permissions->list(), function (array $role_permission) use ($tenant_id): bool {
-                return Arr::get($role_permission, 'tenant_permission.tenant') === $tenant_id;
+                return Arr::get($role_permission, 'tenant_permission.tenant.id') === $tenant_id;
             });
 
             /** @var array<array<mixed>> $permission_list */

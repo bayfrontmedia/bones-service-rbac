@@ -222,6 +222,37 @@ class TenantIntegrityTest extends RbacTestCase
 
     }
 
+    public function testUserInheritsPermissionsFromRole(): void
+    {
+
+        $role = $this->createRole($this->tenant_a);
+
+        (new TenantRolePermissionsModel($this->rbacService))->create([
+            'role' => $role,
+            'tenant_permission' => $this->createTenantPermission($this->tenant_a, 'records.read')
+        ]);
+
+        // Existing permission of another tenant is ignored
+
+        $this->insertRow('tenant_role_permissions', [
+            'role' => $role,
+            'tenant_permission' => $this->createTenantPermission($this->tenant_b, 'records.delete')
+        ]);
+
+        (new TenantUserRolesModel($this->rbacService))->create([
+            'tenant_user' => $this->member_tenant_user_a,
+            'role' => $role
+        ]);
+
+        $user = new User($this->rbacService, $this->member);
+        $tenant_id = $this->id($this->tenant_a);
+
+        $this->assertSame(['records.read'], array_column($user->getPermissions($tenant_id), 'name'));
+        $this->assertTrue($user->canDoAll($tenant_id, ['records.read']));
+        $this->assertFalse($user->canDoAny($tenant_id, ['records.delete']));
+
+    }
+
     public function testUserIgnoresExistingCrossTenantRoles(): void
     {
 

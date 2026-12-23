@@ -14,6 +14,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `Fixed` for any bug fixes.
 - `Security` in case of vulnerabilities
 
+## [1.7.2] - 2026.12.22
+
+### Fixed
+
+- Fixed bug introduced in `v1.7.0` where `User::getPermissions()` returned no permissions for users who are not an admin or the owner of the tenant
+
 ## [1.7.1] - 2026.12.22
 
 ### Fixed
